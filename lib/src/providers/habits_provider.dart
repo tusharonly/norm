@@ -1,22 +1,41 @@
-import 'package:flutter/material.dart';
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:norm/src/core/database.dart';
 import 'package:norm/src/models/habit_model.dart';
 import 'package:norm/src/models/reminder_model.dart';
 import 'package:norm/src/services/import_export_service.dart';
 import 'package:norm/src/services/notification_service.dart';
 import 'package:norm/src/services/widget_service.dart';
-import 'package:norm/src/utils/extensions.dart';
 import 'package:uuid/uuid.dart';
 
 class HabitsProvider extends ChangeNotifier {
-  Map<String, HabitModel> habits = AppDatabase.getHabits();
+  HabitsProvider(this.habits);
+
+  Map<String, HabitModel> habits;
   final _notificationService = NotificationService();
   final _importExportService = ImportExportService();
+  int _changes = 0;
 
-  void reloadHabits() {
-    debugPrint('Reloading habits from database...');
-    habits = AppDatabase.getHabits();
-    debugPrint('Reloaded ${habits.length} habits');
+  Future<void> reloadHabits() async {
+    // Changes made while loading are not in the result yet, so load again.
+    int changesBefore;
+    Map<String, HabitModel> loaded;
+    do {
+      changesBefore = _changes;
+      loaded = await AppDatabase.getHabits();
+    } while (changesBefore != _changes);
+
+    habits = loaded;
+    notifyListeners();
+  }
+
+  int get _nextOrder =>
+      habits.values.fold(-1, (last, habit) => max(last, habit.order)) + 1;
+
+  void _setHabit(HabitModel habit) {
+    _changes++;
+    habits[habit.id] = habit;
     notifyListeners();
   }
 
@@ -28,33 +47,38 @@ class HabitsProvider extends ChangeNotifier {
     int targetFrequency = 1,
     List<ReminderModel> reminders = const [],
   }) async {
-    final id = Uuid().v4();
-    habits[id] = HabitModel(
-      id: id,
+    final habit = HabitModel(
+      id: Uuid().v4(),
       name: name,
       description: description,
       color: color,
-      order: habits.length,
+      order: _nextOrder,
       interval: interval,
       targetFrequency: targetFrequency,
       reminders: reminders,
     );
-    AppDatabase.saveHabit(habits[id]!);
-
-    notifyListeners();
+    _setHabit(habit);
+    await AppDatabase.saveHabit(habit);
 
     await WidgetService.updateWidget(habits);
 
     if (reminders.isNotEmpty) {
-      await _notificationService.scheduleHabitReminders(habits[id]!);
+      await _notificationService.scheduleHabitReminders(habit);
     }
   }
 
+  /// Saves everything about [habit] except its completions, which only
+  /// [toggleHabitDone] and the home screen widget change.
   Future<void> editHabit(HabitModel habit) async {
-    habits[habit.id] = habit;
-    AppDatabase.saveHabit(habits[habit.id]!);
-
-    notifyListeners();
+    _setHabit(
+      habit.copyWith(
+        completions: habits[habit.id]?.completions ?? habit.completions,
+      ),
+    );
+    await AppDatabase.updateHabit(
+      habit.id,
+      (stored) => habit.copyWith(completions: stored.completions),
+    );
 
     await WidgetService.updateWidget(habits);
 
@@ -65,32 +89,28 @@ class HabitsProvider extends ChangeNotifier {
     required String id,
     required DateTime date,
   }) async {
-    final completions = {...habits[id]!.completions};
+    final habit = habits[id];
+    if (habit == null) return;
 
-    if (habits[id]!.isCompletedForDate(date)) {
-      completions.remove(date.onlydate);
-    } else {
-      completions[date.onlydate] = CompletionModel(
-        date: date.onlydate,
-        numberOfCompletions: 1,
-      );
-    }
-
-    habits[id] = habits[id]!.copyWith(completions: completions);
-    AppDatabase.saveHabit(habits[id]!);
-    notifyListeners();
+    final completed = !habit.isCompletedForDate(date);
+    _setHabit(habit.withCompletion(date, completed: completed));
+    await AppDatabase.updateHabit(
+      id,
+      (stored) => stored.withCompletion(date, completed: completed),
+    );
 
     await WidgetService.updateWidget(habits);
   }
 
   Future<void> deleteHabit(String id) async {
-    await _notificationService.cancelHabitReminders(id);
-
+    _changes++;
     habits.remove(id);
-    AppDatabase.deleteHabit(id);
     notifyListeners();
+    await AppDatabase.deleteHabit(id);
 
     await WidgetService.updateWidget(habits);
+
+    await _notificationService.cancelHabitReminders(id);
   }
 
   Future<String?> exportHabits() async {
@@ -110,27 +130,25 @@ class HabitsProvider extends ChangeNotifier {
       final importedHabits = await _importExportService.importHabits();
       debugPrint('Imported ${importedHabits.length} habits');
 
-      for (final habit in importedHabits) {
-        habits[habit.id] = habit;
+      // Known habits keep their place in the list and new ones go to the end.
+      for (final imported in HabitModel.sorted(importedHabits).values) {
+        final habit = imported.copyWith(
+          order: habits[imported.id]?.order ?? _nextOrder,
+        );
+        _setHabit(habit);
         await AppDatabase.saveHabit(habit);
-
-        if (habit.reminders.isNotEmpty) {
-          await _notificationService.scheduleHabitReminders(habit);
-        }
       }
 
-      debugPrint('All habits saved to database');
-
-      notifyListeners();
-
-      debugPrint('Updating widget after import...');
       await WidgetService.updateWidget(habits);
 
-      await Future.delayed(const Duration(milliseconds: 200));
-      await WidgetService.updateWidget(habits);
-      debugPrint('Widget updated after import');
+      if (importedHabits.any((habit) => habit.reminders.isNotEmpty)) {
+        await _notificationService.requestPermissions();
+      }
+      for (final habit in importedHabits) {
+        await _notificationService.scheduleHabitReminders(habit);
+      }
 
-      return null; 
+      return null;
     } catch (e) {
       debugPrint('Error in importHabits: $e');
       return e.toString().replaceFirst('Exception: ', '');

@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:norm/src/models/reminder_model.dart';
 import 'package:norm/src/utils/extensions.dart';
@@ -32,6 +32,29 @@ class HabitModel {
     this.reminders = const [],
   });
 
+  /// Keys [habits] by id in display order.
+  static Map<String, HabitModel> sorted(Iterable<HabitModel> habits) {
+    final list = habits.toList()
+      ..sort((a, b) {
+        final byOrder = a.order.compareTo(b.order);
+        return byOrder != 0 ? byOrder : a.id.compareTo(b.id);
+      });
+    return {for (final habit in list) habit.id: habit};
+  }
+
+  HabitModel withCompletion(DateTime date, {required bool completed}) {
+    final updated = {...completions};
+    if (completed) {
+      updated[date.onlydate] = CompletionModel(
+        date: date.onlydate,
+        numberOfCompletions: numberOfCompletionsPerDay,
+      );
+    } else {
+      updated.remove(date.onlydate);
+    }
+    return copyWith(completions: updated);
+  }
+
   bool isCompletedForDate(DateTime date) {
     if (completions[date.onlydate] == null) return false;
     return completions[date.onlydate]!.numberOfCompletions >=
@@ -45,14 +68,14 @@ class HabitModel {
     if (sortedDates.isEmpty) return 0;
 
     int streak = 0;
-    DateTime now = DateTime.now();
+    final now = DateTime.now().addDays(0);
 
     if (interval == HabitInterval.daily) {
       bool todayCompleted = isCompletedForDate(now);
       DateTime checkDate = now;
 
       if (!todayCompleted) {
-        checkDate = now.subtract(Duration(days: 1));
+        checkDate = now.addDays(-1);
         if (!isCompletedForDate(checkDate)) {
           return 0;
         }
@@ -61,16 +84,16 @@ class HabitModel {
       while (true) {
         if (isCompletedForDate(checkDate)) {
           streak++;
-          checkDate = checkDate.subtract(Duration(days: 1));
+          checkDate = checkDate.addDays(-1);
         } else {
           break;
         }
       }
     } else if (interval == HabitInterval.weekly) {
-      DateTime currentWeekStart = now.subtract(Duration(days: now.weekday - 1));
+      DateTime currentWeekStart = now.addDays(1 - now.weekday);
       int currentWeekCount = _countCompletionsInPeriod(
         currentWeekStart,
-        currentWeekStart.add(Duration(days: 6)),
+        currentWeekStart.addDays(6),
       );
 
       DateTime checkWeekStart = currentWeekStart;
@@ -80,16 +103,16 @@ class HabitModel {
         streak++;
       }
 
-      checkWeekStart = checkWeekStart.subtract(Duration(days: 7));
+      checkWeekStart = checkWeekStart.addDays(-7);
 
       while (true) {
         int count = _countCompletionsInPeriod(
           checkWeekStart,
-          checkWeekStart.add(Duration(days: 6)),
+          checkWeekStart.addDays(6),
         );
         if (count >= targetFrequency) {
           streak++;
-          checkWeekStart = checkWeekStart.subtract(Duration(days: 7));
+          checkWeekStart = checkWeekStart.addDays(-7);
         } else {
           break;
         }
@@ -99,7 +122,7 @@ class HabitModel {
       DateTime nextMonthStart = DateTime(now.year, now.month + 1, 1);
       int currentMonthCount = _countCompletionsInPeriod(
         currentMonthStart,
-        nextMonthStart.subtract(Duration(days: 1)),
+        nextMonthStart.addDays(-1),
       );
 
       DateTime checkMonthStart = currentMonthStart;
@@ -119,7 +142,7 @@ class HabitModel {
           checkMonthStart.year,
           checkMonthStart.month + 1,
           1,
-        ).subtract(Duration(days: 1));
+        ).addDays(-1);
         int count = _countCompletionsInPeriod(checkMonthStart, checkMonthEnd);
 
         if (count >= targetFrequency) {
@@ -152,7 +175,7 @@ class HabitModel {
     if (interval == HabitInterval.daily) {
       DateTime? lastDate;
       for (var date in sortedDates) {
-        if (lastDate != null && date.difference(lastDate).inDays == 1) {
+        if (lastDate != null && date == lastDate.addDays(1)) {
           currentStreak++;
         } else {
           currentStreak = 1;
@@ -166,15 +189,13 @@ class HabitModel {
       DateTime firstDate = sortedDates.first;
       DateTime lastDate = sortedDates.last;
 
-      DateTime start = firstDate.subtract(
-        Duration(days: firstDate.weekday - 1),
-      );
-      DateTime end = lastDate.add(Duration(days: 7 - lastDate.weekday));
+      DateTime start = firstDate.addDays(1 - firstDate.weekday);
+      DateTime end = lastDate.addDays(7 - lastDate.weekday);
 
       int currentRun = 0;
 
       while (start.isBefore(end) || start.isAtSameMomentAs(end)) {
-        DateTime weekEnd = start.add(Duration(days: 6));
+        DateTime weekEnd = start.addDays(6);
         int count = _countCompletionsInPeriod(start, weekEnd);
 
         if (count >= targetFrequency) {
@@ -184,7 +205,7 @@ class HabitModel {
         }
 
         if (currentRun > maxStreak) maxStreak = currentRun;
-        start = start.add(Duration(days: 7));
+        start = start.addDays(7);
       }
     } else if (interval == HabitInterval.monthly) {
       if (sortedDates.isEmpty) return 0;
@@ -197,7 +218,7 @@ class HabitModel {
         lastDate.year,
         lastDate.month + 1,
         1,
-      ).subtract(Duration(days: 1));
+      ).addDays(-1);
 
       int currentRun = 0;
 
@@ -206,7 +227,7 @@ class HabitModel {
           start.year,
           start.month + 1,
           1,
-        ).subtract(Duration(days: 1));
+        ).addDays(-1);
         int count = _countCompletionsInPeriod(start, monthEnd);
 
         if (count >= targetFrequency) {
@@ -225,8 +246,7 @@ class HabitModel {
 
   int _countCompletionsInPeriod(DateTime start, DateTime end) {
     int count = 0;
-    for (int i = 0; i <= end.difference(start).inDays; i++) {
-      DateTime date = start.add(Duration(days: i));
+    for (var date = start; !date.isAfter(end); date = date.addDays(1)) {
       if (isCompletedForDate(date)) {
         count++;
       }

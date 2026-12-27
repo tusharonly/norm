@@ -71,27 +71,13 @@ class NotificationService {
       debugPrint('✅ Notification permission already granted');
     }
 
-    if (Platform.isAndroid) {
-      final exactAlarmStatus = await Permission.scheduleExactAlarm.status;
-      debugPrint('Exact alarm permission status: $exactAlarmStatus');
-
-      if (!exactAlarmStatus.isGranted) {
-        debugPrint('Requesting exact alarm permission...');
-        final result = await Permission.scheduleExactAlarm.request();
-        debugPrint('Exact alarm permission after request: $result');
-
-        if (!result.isGranted) {
-          debugPrint(
-            '⚠️ Exact alarm permission not granted. Scheduled notifications may not work properly.',
-          );
-          return false;
-        }
-      } else {
-        debugPrint('✅ Exact alarm permission already granted');
-      }
+    // Without exact alarms reminders still arrive, only less punctually, so a
+    // refusal here is not a failure.
+    if (Platform.isAndroid && !await Permission.scheduleExactAlarm.isGranted) {
+      await Permission.scheduleExactAlarm.request();
     }
 
-    debugPrint('✅ All notification permissions granted');
+    debugPrint('✅ Notification permission granted');
     return true;
   }
 
@@ -104,17 +90,30 @@ class NotificationService {
     await cancelHabitReminders(habit.id);
 
     debugPrint('Scheduling reminders for habit: ${habit.name}');
+    final scheduleMode = await _scheduleMode();
     for (final reminder in habit.reminders) {
-      await _scheduleReminder(habit, reminder);
+      await _scheduleReminder(habit, reminder, scheduleMode);
     }
 
     final pending = await getPendingNotifications();
     debugPrint('Total pending notifications: ${pending.length}');
   }
 
+  Future<AndroidScheduleMode> _scheduleMode() async {
+    final canScheduleExact = await _notifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.canScheduleExactNotifications();
+    return canScheduleExact ?? false
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
+  }
+
   Future<void> _scheduleReminder(
     HabitModel habit,
     ReminderModel reminder,
+    AndroidScheduleMode scheduleMode,
   ) async {
     for (final day in reminder.selectedDays) {
       final notificationId = _generateNotificationId(
@@ -124,21 +123,18 @@ class NotificationService {
       );
 
       final now = tz.TZDateTime.now(tz.local);
-      var scheduledDate = tz.TZDateTime(
+      tz.TZDateTime occurrence(int daysFromNow) => tz.TZDateTime(
         tz.local,
         now.year,
         now.month,
-        now.day,
+        now.day + daysFromNow,
         reminder.hour,
         reminder.minute,
       );
-
-      while (scheduledDate.weekday != day) {
-        scheduledDate = scheduledDate.add(const Duration(days: 1));
-      }
-
-      if (scheduledDate.isBefore(now)) {
-        scheduledDate = scheduledDate.add(const Duration(days: 7));
+      final daysUntil = (day - now.weekday) % 7;
+      var scheduledDate = occurrence(daysUntil);
+      if (!scheduledDate.isAfter(now)) {
+        scheduledDate = occurrence(daysUntil + 7);
       }
 
       try {
@@ -169,7 +165,7 @@ class NotificationService {
             ),
           ),
           payload: habit.id,
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          androidScheduleMode: scheduleMode,
           matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
         );
 
@@ -193,9 +189,7 @@ class NotificationService {
   }
 
   int _generateNotificationId(String habitId, String reminderId, int day) {
-    final habitHash = habitId.hashCode.abs() % 10000;
-    final reminderHash = reminderId.hashCode.abs() % 100;
-    return habitHash * 1000 + reminderHash * 10 + day;
+    return '$habitId/$reminderId/$day'.hashCode & 0x7fffffff;
   }
 
   Future<List<PendingNotificationRequest>> getPendingNotifications() async {

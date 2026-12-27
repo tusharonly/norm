@@ -1,6 +1,6 @@
 package com.tusharghige.norm
 
-import HomeWidgetGlanceWidgetReceiver
+import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
 
 class HabitWidgetProvider : HomeWidgetGlanceWidgetReceiver<HabitWidget>() {
     override val glanceAppWidget = HabitWidget()

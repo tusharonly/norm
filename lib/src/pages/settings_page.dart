@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:norm/src/providers/habits_provider.dart';
 import 'package:norm/src/router.dart';
@@ -57,13 +57,13 @@ class _SettingsPageState extends State<SettingsPage> {
                     icon: LucideIcons.download,
                     title: 'Export Habits',
                     subtitle: 'Save all habits to a file',
-                    onTap: () => _exportHabits(context),
+                    onTap: () => _exportHabits(),
                   ),
                   _buildSettingsTile(
                     icon: LucideIcons.upload,
                     title: 'Import Habits',
                     subtitle: 'Restore habits from a file',
-                    onTap: () => _importHabits(context),
+                    onTap: () => _importHabits(),
                   ),
                 ],
               ),
@@ -89,13 +89,13 @@ class _SettingsPageState extends State<SettingsPage> {
                         _launchUrl('https://github.com/tusharonly/Norm/issues'),
                   ),
                   _buildSettingsTile(
-                    icon: LucideIcons.github,
+                    icon: LucideIcons.gitBranch,
                     title: 'Follow on GitHub',
                     subtitle: '@tusharonly',
                     onTap: () => _launchUrl('https://github.com/tusharonly'),
                   ),
                   _buildSettingsTile(
-                    icon: LucideIcons.twitter,
+                    icon: LucideIcons.atSign,
                     title: 'Follow on X (Twitter)',
                     subtitle: '@tusharghige',
                     onTap: () => _launchUrl('https://x.com/tusharghige'),
@@ -104,7 +104,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     icon: LucideIcons.externalLink,
                     title: 'GitHub Repository',
                     subtitle: 'View source code',
-                    onTap: () => _launchUrl('https://github.com/tusharonly/Norm'),
+                    onTap: () =>
+                        _launchUrl('https://github.com/tusharonly/Norm'),
                   ),
                 ],
               ),
@@ -241,7 +242,7 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Future<void> _exportHabits(BuildContext context) async {
+  Future<void> _exportHabits() async {
     final provider = context.read<HabitsProvider>();
 
     if (!mounted) return;
@@ -258,7 +259,7 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Future<void> _importHabits(BuildContext context) async {
+  Future<void> _importHabits() async {
     final provider = context.read<HabitsProvider>();
 
     if (!mounted) return;
@@ -277,8 +278,9 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _launchUrl(String url) async {
     try {
-      launchUrlString(url);
+      await launchUrlString(url);
     } catch (e) {
+      debugPrint('Could not open $url: $e');
     }
   }
 }

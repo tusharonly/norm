@@ -1,12 +1,12 @@
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppRouter {
   static final navigatorKey = GlobalKey<NavigatorState>();
 
-  static push(
+  static void push(
     Widget page, {
     bool fullscreenDialog = false,
   }) {
@@ -19,7 +19,7 @@ class AppRouter {
     navigatorKey.currentState?.pop(result);
   }
 
-  static route(
+  static PageRoute<dynamic> route(
     Widget page, {
     bool fullscreenDialog = false,
   }) {

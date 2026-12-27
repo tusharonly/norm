@@ -1,11 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:norm/src/models/habit_model.dart';
 import 'package:norm/src/pages/create_or_edit_habit_page.dart';
+import 'package:norm/src/providers/habits_provider.dart';
 import 'package:norm/src/router.dart';
 import 'package:norm/src/theme.dart';
 import 'package:norm/src/widgets/activity_calender.dart';
 import 'package:norm/src/widgets/streaks_card.dart';
+import 'package:provider/provider.dart';
 
 class HabitDetailsPage extends StatefulWidget {
   const HabitDetailsPage({super.key, required this.habit});
@@ -19,11 +21,14 @@ class HabitDetailsPage extends StatefulWidget {
 class _HabitDetailsPageState extends State<HabitDetailsPage> {
   @override
   Widget build(BuildContext context) {
+    final habit =
+        context.watch<HabitsProvider>().habits[widget.habit.id] ?? widget.habit;
+
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.habit.name),
+          title: Text(habit.name),
           centerTitle: true,
           leading: IconButton(
             icon: Icon(LucideIcons.x, color: Colors.white),
@@ -45,7 +50,7 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
               onPressed: () async {
                 final result = await Navigator.of(context).push(
                   AppRouter.route(
-                    CreateOrEditHabitPage(habit: widget.habit),
+                    CreateOrEditHabitPage(habit: habit),
                     fullscreenDialog: true,
                   ),
                 );
@@ -65,11 +70,11 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 16,
                 children: [
-                  if (widget.habit.description.isNotEmpty)
+                  if (habit.description.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16.0),
                       child: Text(
-                        "Description: ${widget.habit.description}",
+                        "Description: ${habit.description}",
                         style: TextStyle(
                           fontSize: 16,
                           color: AppColors.secondaryTextColor,
@@ -91,7 +96,7 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
                           ),
                         ),
                       ),
-                      ActivityCalender(habit: widget.habit),
+                      ActivityCalender(habit: habit),
                       Padding(
                         padding: const EdgeInsets.only(left: 16.0),
                         child: Text(
@@ -103,7 +108,7 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
                           ),
                         ),
                       ),
-                      StreaksCard(habit: widget.habit),
+                      StreaksCard(habit: habit),
                     ],
                   ),
                 ],

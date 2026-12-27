@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -17,21 +16,19 @@ class ImportExportService {
       ).format(DateTime.now());
       final filename = 'norm_habits_export_$timestamp.json';
 
-      String? selectedDirectory = await FilePicker.platform.getDirectoryPath(
-        dialogTitle: 'Select folder to save export',
+      final savedUri = await FilePicker.saveFile(
+        dialogTitle: 'Save habits export',
+        fileName: filename,
+        bytes: utf8.encode(jsonString),
+        mimeType: 'application/json',
       );
 
-      if (selectedDirectory == null) {
+      if (savedUri == null) {
         return null;
       }
 
-      final filePath = '$selectedDirectory/$filename';
-      final file = File(filePath);
-
-      await file.writeAsString(jsonString);
-
-      debugPrint('Habits exported successfully to: $filePath');
-      return filePath;
+      debugPrint('Habits exported successfully to: $savedUri');
+      return savedUri.toString();
     } catch (e, stackTrace) {
       debugPrint('Error exporting habits: $e');
       debugPrint(stackTrace.toString());
@@ -41,28 +38,17 @@ class ImportExportService {
 
   Future<List<HabitModel>> importHabits() async {
     try {
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
+      final pickedFile = await FilePicker.pickFile(
         dialogTitle: 'Select habits export file',
         type: FileType.custom,
         allowedExtensions: ['json'],
-        allowMultiple: false,
       );
 
-      if (result == null || result.files.isEmpty) {
+      if (pickedFile == null) {
         throw Exception('No file selected');
       }
 
-      final filePath = result.files.single.path;
-      if (filePath == null) {
-        throw Exception('Invalid file path');
-      }
-
-      final file = File(filePath);
-      if (!await file.exists()) {
-        throw Exception('File does not exist');
-      }
-
-      final jsonString = await file.readAsString();
+      final jsonString = utf8.decode(await pickedFile.readAsBytes());
 
       final dynamic jsonData = json.decode(jsonString);
 

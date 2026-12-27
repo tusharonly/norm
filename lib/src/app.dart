@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:norm/src/pages/home_page.dart';
 import 'package:norm/src/router.dart';
 import 'package:norm/src/theme.dart';
