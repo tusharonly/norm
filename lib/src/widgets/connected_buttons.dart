@@ -1,5 +1,5 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:norm/src/haptics.dart';
 import 'package:norm/src/motion.dart';
 
 /// The Material 3 Expressive connected button group: options side by side,
@@ -71,7 +71,7 @@ class ConnectedButtons<T> extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             onTap: () {
-              HapticFeedback.selectionClick();
+              Haptics.select();
               onPressed(value);
             },
             child: Center(

@@ -116,6 +116,12 @@ class _Settings extends ChangeNotifier implements SettingsProvider {
 
   @override
   Future<void> setThemeMode(ThemeMode mode) async {}
+
+  @override
+  bool get haptics => true;
+
+  @override
+  Future<void> setHaptics(bool enabled) async {}
 }
 
 /// A phone showing [child], which is laid out as on a real one.

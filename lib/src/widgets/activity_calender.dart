@@ -1,7 +1,7 @@
-import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:norm/src/haptics.dart';
 import 'package:norm/src/models/habit_model.dart';
 import 'package:norm/src/motion.dart';
 import 'package:norm/src/providers/habits_provider.dart';
@@ -33,6 +33,7 @@ class _ActivityCalenderState extends State<ActivityCalender> {
   }
 
   void _navigateMonth(int direction) {
+    Haptics.select();
     setState(() {
       _currentMonth = DateTime(
         _currentMonth.year,
@@ -43,6 +44,7 @@ class _ActivityCalenderState extends State<ActivityCalender> {
   }
 
   void _jumpToToday() {
+    Haptics.select();
     setState(() {
       _currentMonth = DateTime(_today.year, _today.month, 1);
     });
@@ -76,7 +78,7 @@ class _ActivityCalenderState extends State<ActivityCalender> {
   }
 
   void _toggleHabitCompletion(DateTime date) {
-    HapticFeedback.selectionClick();
+    widget.habit.isCompletedForDate(date) ? Haptics.select() : Haptics.click();
     context.read<HabitsProvider>().toggleHabitDone(
       id: widget.habit.id,
       date: date,

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:norm/src/haptics.dart';
 import 'package:norm/src/motion.dart';
+import 'package:norm/src/widgets/home_toolbar.dart';
 
 /// A round floating button that springs into another shape while pressed.
 class AddButton extends StatefulWidget {
@@ -61,7 +63,7 @@ class _AddButtonState extends State<AddButton> {
             duration: Motion.duration(context),
             curve: Motion.spring,
             builder: (context, progress, child) => Material(
-              color: colors.primary,
+              color: colors.primaryContainer,
               elevation: 3,
               shape: ShapeBorder.lerp(_shape, _pressedShape, progress),
               clipBehavior: Clip.antiAlias,
@@ -70,13 +72,16 @@ class _AddButtonState extends State<AddButton> {
               child: child,
             ),
             child: InkWell(
-              onTap: widget.onPressed,
+              onTap: () {
+                Haptics.tap();
+                widget.onPressed();
+              },
               child: SizedBox.square(
-                dimension: 68,
+                dimension: HomeToolbar.height,
                 child: Icon(
                   Symbols.add_rounded,
                   size: 28,
-                  color: colors.onPrimary,
+                  color: colors.onPrimaryContainer,
                 ),
               ),
             ),

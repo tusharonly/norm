@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:norm/src/haptics.dart';
 import 'package:norm/src/models/habit_model.dart';
 import 'package:norm/src/models/habit_shape.dart';
 import 'package:norm/src/app.dart';
@@ -20,7 +21,11 @@ import 'package:norm/src/utils/extensions.dart';
 import 'package:norm/src/widgets/add_button.dart';
 import 'package:norm/src/widgets/add_reminder_sheet.dart';
 import 'package:norm/src/widgets/day_marker.dart';
+import 'package:norm/src/widgets/habit_day_row.dart';
+import 'package:norm/src/widgets/habit_history_tile.dart';
+import 'package:norm/src/widgets/habit_row.dart';
 import 'package:norm/src/widgets/tile_group.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 void main() {
@@ -31,6 +36,13 @@ void main() {
     directory = await Directory.systemTemp.createTemp('norm_pages_test');
     await AppDatabase.init(directory);
     settings = await SettingsProvider.load();
+    PackageInfo.setMockInitialValues(
+      appName: 'Norm',
+      packageName: 'com.tusharghige.norm',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
     final font = FontLoader('Figtree')
       ..addFont(rootBundle.load('fonts/Figtree-Regular.ttf'));
     await font.load();
@@ -202,6 +214,106 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the toolbar switches between the home views', (tester) async {
+    addTearDown(
+      () => tester.runAsync(() => settings.setHomeView(HomeView.week)),
+    );
+    await pumpApp(tester, [habit]);
+    await tester.pumpAndSettle();
+    expect(find.byType(HabitRow), findsOne);
+
+    for (final (label, view, row) in [
+      ('History', HomeView.history, HabitHistoryTile),
+      ('Day', HomeView.day, HabitDayRow),
+      ('Week', HomeView.week, HabitRow),
+    ]) {
+      await tester.runAsync(() async {
+        await tester.tap(
+          find.byWidgetPredicate((w) => w is Tooltip && w.message == label),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(settings.homeView, view);
+      expect(find.byType(row), findsOne);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('ticking off a day feels different from undoing it', (
+    tester,
+  ) async {
+    final felt = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') felt.add(call.arguments);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    await pumpApp(tester, [habit]);
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byType(DayMarker).last);
+      await tester.pumpAndSettle();
+    }
+    expect(felt, [
+      'HapticFeedbackType.selectionClick',
+      'HapticFeedbackType.heavyImpact',
+    ]);
+  });
+
+  testWidgets('haptics can be turned off', (tester) async {
+    addTearDown(() => tester.runAsync(() => settings.setHaptics(true)));
+    final sent = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        sent.add(call.method);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final channel = MethodChannel(
+      SystemChannels.platform.name,
+      SystemChannels.platform.codec,
+      HapticsFilter(tester.binding.defaultBinaryMessenger),
+    );
+
+    await pumpApp(tester, [habit]);
+    AppRouter.push(const SettingsPage());
+    await tester.pumpAndSettle();
+    for (final enabled in [false, true]) {
+      await tester.runAsync(() async {
+        await tester.tap(find.byType(Switch));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(settings.haptics, enabled);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, enabled);
+
+      sent.clear();
+      await channel.invokeMethod<void>('HapticFeedback.vibrate');
+      await channel.invokeMethod<void>('SystemSound.play');
+      expect(sent, [
+        if (enabled) 'HapticFeedback.vibrate',
+        'SystemSound.play',
+      ]);
+    }
+  });
 
   testWidgets('the add button changes shape while pressed', (tester) async {
     await pumpApp(tester, []);

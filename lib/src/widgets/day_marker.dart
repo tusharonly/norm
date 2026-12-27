@@ -1,6 +1,6 @@
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:norm/src/haptics.dart';
 import 'package:norm/src/models/habit_model.dart';
 import 'package:norm/src/motion.dart';
 import 'package:norm/src/theme.dart';
@@ -41,7 +41,7 @@ class DayMarker extends StatelessWidget {
         onTap: onToggle == null
             ? null
             : () {
-                HapticFeedback.selectionClick();
+                isDone ? Haptics.select() : Haptics.click();
                 onToggle!(date);
               },
         child: SizedBox(

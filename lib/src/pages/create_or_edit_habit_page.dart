@@ -1,5 +1,6 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:norm/src/haptics.dart';
 import 'package:norm/src/models/habit_model.dart';
 import 'package:norm/src/models/habit_shape.dart';
 import 'package:norm/src/models/reminder_model.dart';
@@ -42,6 +43,7 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
   late TextEditingController descriptionController;
 
   void createHabit() {
+    Haptics.success();
     context.read<HabitsProvider>().createHabit(
       name: habitName.trim(),
       color: selectedColor,
@@ -55,6 +57,7 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
   }
 
   void editHabit() {
+    Haptics.success();
     context.read<HabitsProvider>().editHabit(
       widget.habit!.copyWith(
         name: habitName.trim(),
@@ -70,6 +73,7 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
   }
 
   void deleteHabit() {
+    Haptics.click();
     context.read<HabitsProvider>().deleteHabit(widget.habit!.id);
     AppRouter.pop(true);
   }
@@ -117,6 +121,16 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
     });
   }
 
+  void changeFrequency(int change) {
+    Haptics.select();
+    setState(() => targetFrequency += change);
+  }
+
+  void removeReminder(ReminderModel reminder) {
+    Haptics.click();
+    setState(() => reminders.remove(reminder));
+  }
+
   Future<void> addReminder(BuildContext context) async {
     final permissionsGranted = await NotificationService().requestPermissions();
     if (!context.mounted) return;
@@ -135,6 +149,7 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
       builder: (context) => const AddReminderSheet(),
     );
     if (reminder != null && mounted) {
+      Haptics.success();
       setState(() => reminders.add(reminder));
     }
   }
@@ -315,8 +330,7 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
                           for (final reminder in reminders)
                             ReminderCard(
                               reminder: reminder,
-                              onDelete: () =>
-                                  setState(() => reminders.remove(reminder)),
+                              onDelete: () => removeReminder(reminder),
                             ),
                           ListTile(
                             contentPadding: const EdgeInsets.symmetric(
@@ -379,7 +393,7 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
                 tooltip: 'Fewer',
                 icon: const Icon(Symbols.remove_rounded),
                 onPressed: targetFrequency > 1
-                    ? () => setState(() => targetFrequency--)
+                    ? () => changeFrequency(-1)
                     : null,
               ),
               ConstrainedBox(
@@ -394,7 +408,7 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
                 tooltip: 'More',
                 icon: const Icon(Symbols.add_rounded),
                 onPressed: targetFrequency < max
-                    ? () => setState(() => targetFrequency++)
+                    ? () => changeFrequency(1)
                     : null,
               ),
             ],

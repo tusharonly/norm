@@ -5,6 +5,7 @@ import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:norm/src/app.dart';
 import 'package:norm/src/core/database.dart';
+import 'package:norm/src/haptics.dart';
 import 'package:norm/src/providers/habits_provider.dart';
 import 'package:norm/src/providers/settings_provider.dart';
 import 'package:norm/src/services/notification_service.dart';
@@ -16,7 +17,7 @@ import 'package:provider/provider.dart';
 const _habitsChangedPort = 'norm_habits_changed';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  HapticsBinding();
 
   await AppDatabase.init();
   final provider = HabitsProvider(await AppDatabase.getHabits());

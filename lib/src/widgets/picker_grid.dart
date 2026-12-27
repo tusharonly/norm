@@ -1,6 +1,6 @@
-import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:norm/src/haptics.dart';
 import 'package:norm/src/motion.dart';
 import 'package:norm/src/theme.dart';
 
@@ -57,7 +57,7 @@ class PickerSwatch extends StatelessWidget {
       child: InkResponse(
         radius: 28,
         onTap: () {
-          HapticFeedback.selectionClick();
+          Haptics.select();
           onTap();
         },
         child: SizedBox(

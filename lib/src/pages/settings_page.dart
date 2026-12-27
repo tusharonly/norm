@@ -1,5 +1,6 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:norm/src/haptics.dart';
 import 'package:norm/src/providers/habits_provider.dart';
 import 'package:norm/src/providers/settings_provider.dart';
 import 'package:norm/src/router.dart';
@@ -69,15 +70,31 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             const SizedBox(height: 28),
             InputSection(
-              title: 'Home view',
-              child: ConnectedButtons(
-                options: const {
-                  HomeView.day: 'Day',
-                  HomeView.week: 'Week',
-                  HomeView.history: 'History',
-                },
-                selected: {settings.homeView},
-                onPressed: settings.setHomeView,
+              title: 'Haptics',
+              child: TileGroup(
+                children: [
+                  SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 4,
+                    ),
+                    secondary: Icon(
+                      Symbols.vibration_rounded,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    title: Text(
+                      'Haptic feedback',
+                      style: Theme.of(context).textTheme.titleMediumEmphasized,
+                    ),
+                    subtitle: const Text('Feel taps and drags'),
+                    value: settings.haptics,
+                    onChanged: (enabled) {
+                      settings.setHaptics(enabled);
+                      // Only felt when turning it on.
+                      Haptics.click();
+                    },
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 28),

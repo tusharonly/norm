@@ -1,7 +1,7 @@
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:norm/src/haptics.dart';
 import 'package:norm/src/models/habit_model.dart';
 import 'package:norm/src/pages/create_or_edit_habit_page.dart';
 import 'package:norm/src/pages/habit_details_page.dart';
@@ -13,6 +13,7 @@ import 'package:norm/src/widgets/add_button.dart';
 import 'package:norm/src/widgets/habit_day_row.dart';
 import 'package:norm/src/widgets/habit_history_tile.dart';
 import 'package:norm/src/widgets/habit_row.dart';
+import 'package:norm/src/widgets/home_toolbar.dart';
 import 'package:norm/src/widgets/tile_group.dart';
 import 'package:provider/provider.dart';
 
@@ -48,6 +49,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<HabitsProvider>();
+    final settings = context.watch<SettingsProvider>();
 
     return Scaffold(
       appBar: AppBar(
@@ -67,12 +69,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           const SizedBox(width: 12),
         ],
       ),
-      floatingActionButton: AddButton(
-        tooltip: 'New habit',
-        onPressed: () => AppRouter.push(
-          const CreateOrEditHabitPage(),
-          fullscreenDialog: true,
-        ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          // Without habits, all views look the same.
+          if (provider.habits.isNotEmpty)
+            HomeToolbar(
+              selected: settings.homeView,
+              onSelected: settings.setHomeView,
+            ),
+          AddButton(
+            tooltip: 'New habit',
+            onPressed: () => AppRouter.push(
+              const CreateOrEditHabitPage(),
+              fullscreenDialog: true,
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         bottom: false,
@@ -105,6 +120,8 @@ class _HabitListState extends State<_HabitList> {
     const spacing = EdgeInsets.only(bottom: TileGroup.spacing);
 
     return CustomScrollView(
+      // Each view starts at the top.
+      key: ValueKey(view),
       slivers: [
         if (view == HomeView.week)
           const SliverPadding(
@@ -116,16 +133,19 @@ class _HabitListState extends State<_HabitList> {
             12,
             8,
             12,
-            // Leaves room to scroll the last habit clear of the button.
+            // Leaves room to scroll the last habit clear of the toolbar.
             MediaQuery.paddingOf(context).bottom + 104,
           ),
           sliver: SliverTileGroup(
             sliver: SliverReorderableList(
               onReorderStart: (_) {
                 _dropIndex = null;
-                HapticFeedback.mediumImpact();
+                Haptics.lift();
               },
-              onReorderEnd: (index) => _dropIndex = index,
+              onReorderEnd: (index) {
+                _dropIndex = index;
+                Haptics.tap();
+              },
               onReorderItem: (oldIndex, newIndex) =>
                   widget.provider.moveHabit(habits[oldIndex].id, newIndex),
               proxyDecorator: (_, index, animation) => AnimatedBuilder(

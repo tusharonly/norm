@@ -1,8 +1,10 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:norm/src/haptics.dart';
 
 class Toast {
   static void success(BuildContext context, String message) {
+    Haptics.success();
     final colors = Theme.of(context).colorScheme;
     _showToast(
       context,
@@ -18,6 +20,7 @@ class Toast {
   }
 
   static void error(BuildContext context, String message) {
+    Haptics.error();
     final colors = Theme.of(context).colorScheme;
     _showToast(
       context,
