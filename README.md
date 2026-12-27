@@ -33,6 +33,7 @@ Norm is a simple, open source habit tracker for Android. Tick off your daily hab
 - **Streaks:** see your current and best streak, and look back at each habit on a calendar.
 - **Flexible goals:** track daily, weekly or monthly habits, such as going to the gym 3 times a week.
 - **Reminders:** get a notification at the time and on the days you choose.
+- **Your order:** press and hold a habit to drag it where you want it.
 - **Your style:** give each habit a color and a shape, in light or dark mode with Material 3 Expressive.
 - **Import and export:** save your habits to a JSON file and restore them on another phone.
 

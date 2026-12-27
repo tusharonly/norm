@@ -93,6 +93,15 @@ class AppDatabase {
     return HabitModel.sorted(habits);
   });
 
+  /// Lists the stored habits in the order of [ids] from now on.
+  static Future<void> saveOrder(List<String> ids) => _withBox((box) async {
+    await box.putAll({
+      for (final (index, id) in ids.indexed)
+        if (box.get(id) case final json?)
+          id: HabitModel.fromJson(json).copyWith(order: index).toJson(),
+    });
+  });
+
   static Future<void> deleteHabit(String id) =>
       _withBox((box) => box.delete(id));
 }

@@ -105,6 +105,25 @@ class HabitsProvider extends ChangeNotifier {
     await WidgetService.updateWidget(habits);
   }
 
+  /// Moves a habit to [newIndex] in the list, counted without the habit itself.
+  Future<void> moveHabit(String id, int newIndex) async {
+    final habit = habits[id];
+    if (habit == null) return;
+
+    final moved = habits.values.toList()
+      ..remove(habit)
+      ..insert(newIndex, habit);
+    _changes++;
+    habits = {
+      for (final (index, habit) in moved.indexed)
+        habit.id: habit.copyWith(order: index),
+    };
+    notifyListeners();
+    await AppDatabase.saveOrder([for (final habit in moved) habit.id]);
+
+    await WidgetService.updateWidget(habits);
+  }
+
   Future<void> deleteHabit(String id) async {
     _changes++;
     habits.remove(id);

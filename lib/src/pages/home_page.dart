@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,62 +84,104 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 }
 
-class _HabitList extends StatelessWidget {
+class _HabitList extends StatefulWidget {
   const _HabitList({required this.provider});
 
   final HabitsProvider provider;
 
   @override
+  State<_HabitList> createState() => _HabitListState();
+}
+
+class _HabitListState extends State<_HabitList> {
+  /// Where the dragged habit was last dropped, or null while it is held.
+  int? _dropIndex;
+
+  @override
   Widget build(BuildContext context) {
     final view = context.watch<SettingsProvider>().homeView;
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        12,
-        8,
-        12,
-        // Leaves room to scroll the last habit clear of the button.
-        MediaQuery.paddingOf(context).bottom + 104,
-      ),
-      children: [
-        if (view == HomeView.week) ...[
-          const _WeekHeader(),
-          const SizedBox(height: 8),
-        ],
-        TileGroup(
-          children: [
-            for (final habit in provider.habits.values)
-              _buildHabit(view, habit),
-          ],
+    final habits = widget.provider.habits.values.toList();
+    const spacing = EdgeInsets.only(bottom: TileGroup.spacing);
+
+    return CustomScrollView(
+      slivers: [
+        if (view == HomeView.week)
+          const SliverPadding(
+            padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
+            sliver: SliverToBoxAdapter(child: _WeekHeader()),
+          ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            12,
+            8,
+            12,
+            // Leaves room to scroll the last habit clear of the button.
+            MediaQuery.paddingOf(context).bottom + 104,
+          ),
+          sliver: SliverTileGroup(
+            sliver: SliverReorderableList(
+              onReorderStart: (_) {
+                _dropIndex = null;
+                HapticFeedback.mediumImpact();
+              },
+              onReorderEnd: (index) => _dropIndex = index,
+              onReorderItem: (oldIndex, newIndex) =>
+                  widget.provider.moveHabit(habits[oldIndex].id, newIndex),
+              proxyDecorator: (_, index, animation) => AnimatedBuilder(
+                animation: animation,
+                builder: (_, _) {
+                  // The drop index still counts the habit at its old place.
+                  final drop = _dropIndex ?? index;
+                  return Padding(
+                    padding: spacing,
+                    child: GroupedTile(
+                      borderRadius: TileGroup.borderRadiusAt(
+                        drop > index ? drop - 1 : drop,
+                        habits.length,
+                      ),
+                      lift: Curves.easeInOut.transform(animation.value),
+                      child: _buildHabit(view, habits[index]),
+                    ),
+                  );
+                },
+              ),
+              itemCount: habits.length,
+              itemBuilder: (_, index) => ReorderableDelayedDragStartListener(
+                key: ValueKey(habits[index].id),
+                index: index,
+                child: Padding(
+                  padding: spacing,
+                  child: GroupedTile(child: _buildHabit(view, habits[index])),
+                ),
+              ),
+            ),
+          ),
         ),
       ],
     );
   }
 
   Widget _buildHabit(HomeView view, HabitModel habit) {
-    final key = ValueKey(habit.id);
     void onTap() => AppRouter.push(
       HabitDetailsPage(habit: habit),
       fullscreenDialog: true,
     );
     void onToggle(DateTime date) =>
-        provider.toggleHabitDone(id: habit.id, date: date);
+        widget.provider.toggleHabitDone(id: habit.id, date: date);
 
     return switch (view) {
       HomeView.day => HabitDayRow(
-        key: key,
         habit: habit,
         onTap: onTap,
         onToggle: onToggle,
       ),
       HomeView.week => HabitRow(
-        key: key,
         habit: habit,
         onTap: onTap,
         onToggle: onToggle,
       ),
       HomeView.history => HabitHistoryTile(
-        key: key,
         habit: habit,
         onTap: onTap,
         onToggle: onToggle,

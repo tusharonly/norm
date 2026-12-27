@@ -111,6 +111,26 @@ void main() {
     expect(provider.habits.values.map((h) => h.name), ['z', 'y', 'new']);
   });
 
+  test('a moved habit stays there and keeps changes by the widget', () async {
+    for (final (index, id) in ['a', 'b', 'c'].indexed) {
+      await AppDatabase.saveHabit(habit(id, order: index));
+    }
+    final provider = HabitsProvider(await AppDatabase.getHabits());
+
+    await completeInOtherIsolate(directory.path, 'a', today);
+    final move = provider.moveHabit('a', 2);
+    expect(provider.habits.keys, ['b', 'c', 'a']);
+    await move;
+    await provider.reloadHabits();
+    expect(provider.habits.keys, ['b', 'c', 'a']);
+    expect(provider.habits['a']!.isCompletedForDate(today), isTrue);
+
+    await provider.moveHabit('a', 0);
+    await provider.createHabit(name: 'new', description: '', color: Colors.red);
+    await provider.reloadHabits();
+    expect(provider.habits.values.map((h) => h.name), ['a', 'b', 'c', 'new']);
+  });
+
   test('widget data has the dates completed in the last 7 days', () {
     final data = WidgetService.widgetData([
       habit('a')

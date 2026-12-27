@@ -20,6 +20,7 @@ import 'package:norm/src/utils/extensions.dart';
 import 'package:norm/src/widgets/add_button.dart';
 import 'package:norm/src/widgets/add_reminder_sheet.dart';
 import 'package:norm/src/widgets/day_marker.dart';
+import 'package:norm/src/widgets/tile_group.dart';
 import 'package:provider/provider.dart';
 
 void main() {
@@ -133,6 +134,73 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  }
+
+  for (final view in HomeView.values) {
+    testWidgets('a long press reorders habits in the ${view.name} view', (
+      tester,
+    ) async {
+      await tester.runAsync(() => settings.setHomeView(view));
+      addTearDown(
+        () => tester.runAsync(() => settings.setHomeView(HomeView.week)),
+      );
+      await pumpApp(tester, [
+        for (final (index, id) in ['a', 'b', 'c'].indexed)
+          HabitModel(
+            id: id,
+            name: id,
+            color: AppColors.seedColor,
+            order: index,
+          ),
+      ]);
+      await tester.pumpAndSettle();
+      final provider = tester
+          .element(find.byType(HomePage))
+          .read<HabitsProvider>();
+
+      final drag = await tester.startGesture(tester.getCenter(find.text('a')));
+      await tester.pump(const Duration(milliseconds: 600));
+      final distance =
+          tester.getCenter(find.text('c')).dy -
+          tester.getCenter(find.text('b')).dy;
+      for (var step = 0; step < 10; step++) {
+        await drag.moveBy(Offset(0, distance * 0.12));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pumpAndSettle();
+
+      // The habit that is now on top gets the rounded corners of the block.
+      final tile = find.ancestor(
+        of: find.text('b'),
+        matching: find.byType(GroupedTile),
+      );
+      final corner = tester.getTopLeft(tile);
+      final image = (await tester.runAsync(
+        () => captureImage(tester.element(find.byType(NormApp))),
+      ))!;
+      final pixels = (await tester.runAsync(image.toByteData))!;
+      int colorAt(Offset position) {
+        final pixel = position * tester.view.devicePixelRatio;
+        return pixels.getUint32(
+          4 * (pixel.dy.toInt() * image.width + pixel.dx.toInt()),
+        );
+      }
+
+      final background = colorAt(corner + const Offset(-6, 4));
+      expect(colorAt(corner + const Offset(4, 4)), background);
+      expect(colorAt(corner + const Offset(40, 4)), isNot(background));
+      image.dispose();
+
+      await tester.runAsync(() async {
+        await drag.up();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(provider.habits.keys, ['b', 'a', 'c']);
+      expect(find.byType(HabitDetailsPage), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('the add button changes shape while pressed', (tester) async {
