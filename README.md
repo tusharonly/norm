@@ -9,6 +9,8 @@
 
 Norm is a simple, open source habit tracker for Android. Tick off your daily habits in one tap, keep your streaks going and see your progress from a home screen widget. It works offline, with no ads and no account.
 
+**Website:** [norm.tusharghige.com](https://norm.tusharghige.com)
+
 <p align="center">
   <a href="https://play.google.com/store/apps/details?id=com.tusharghige.norm"><img alt="Get Norm habit tracker on Google Play" height="70" src="public/get-it-on-google-play.png" /></a>
   <a href="https://github.com/tusharonly/norm/releases/latest"><img alt="Download the Norm APK from GitHub" height="70" src="public/get-it-on-github.png" /></a>
