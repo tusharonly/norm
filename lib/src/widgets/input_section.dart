@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class InputSection extends StatelessWidget {
   const InputSection({super.key, this.title, required this.child});

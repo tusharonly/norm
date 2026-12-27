@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:norm/src/pages/create_or_edit_habit_page.dart';
@@ -7,6 +7,7 @@ import 'package:norm/src/pages/settings_page.dart';
 import 'package:norm/src/providers/habits_provider.dart';
 import 'package:norm/src/router.dart';
 import 'package:norm/src/theme.dart';
+import 'package:norm/src/utils/extensions.dart';
 import 'package:provider/provider.dart';
 
 class HomePage extends StatefulWidget {
@@ -34,14 +35,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     super.didChangeAppLifecycleState(state);
 
     if (state == AppLifecycleState.resumed) {
-      debugPrint('HomePage: App resumed - reloading habits');
-      try {
-        final provider = context.read<HabitsProvider>();
-        provider.reloadHabits();
-        debugPrint('HomePage: Habits reloaded successfully');
-      } catch (e) {
-        debugPrint('HomePage: Error reloading habits: $e');
-      }
+      context.read<HabitsProvider>().reloadHabits();
     }
   }
 
@@ -77,7 +71,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           SizedBox(width: 8),
         ],
       ),
-
 
       body: SafeArea(
         child: Consumer<HabitsProvider>(
@@ -121,9 +114,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 7,
                                 (index) {
                                   final isToday = index == 0;
-                                  final date = DateTime.now().subtract(
-                                    Duration(days: index),
-                                  );
+                                  final date = DateTime.now().addDays(-index);
                                   return Container(
                                     alignment: Alignment.center,
                                     width: constraints.maxWidth / 7,
@@ -189,8 +180,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                     children: List.generate(
                                       7,
                                       (index) {
-                                        final date = DateTime.now().subtract(
-                                          Duration(days: 6 - index),
+                                        final date = DateTime.now().addDays(
+                                          index - 6,
                                         );
                                         final isDone = habit.isCompletedForDate(
                                           date,
@@ -247,7 +238,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             );
           },
         ),
-      )
+      ),
     );
   }
 }

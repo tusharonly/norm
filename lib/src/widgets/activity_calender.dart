@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:norm/src/models/habit_model.dart';
 import 'package:norm/src/providers/habits_provider.dart';
 import 'package:norm/src/theme.dart';
+import 'package:norm/src/utils/extensions.dart';
 import 'package:provider/provider.dart';
 
 class ActivityCalender extends StatefulWidget {
@@ -54,13 +55,11 @@ class _ActivityCalenderState extends State<ActivityCalender> {
 
     final firstWeekDay = firstDayOfMonth.weekday % 7;
 
-    final calendarStart = firstDayOfMonth.subtract(
-      Duration(days: firstWeekDay),
-    );
+    final calendarStart = firstDayOfMonth.addDays(-firstWeekDay);
 
     return List.generate(
       42,
-      (index) => calendarStart.add(Duration(days: index)),
+      (index) => calendarStart.addDays(index),
     );
   }
 

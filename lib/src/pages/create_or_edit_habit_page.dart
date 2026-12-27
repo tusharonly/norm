@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:norm/src/models/habit_model.dart';
 import 'package:norm/src/models/reminder_model.dart';
@@ -37,9 +37,9 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
 
   void createHabit() {
     context.read<HabitsProvider>().createHabit(
-      name: habitName,
+      name: habitName.trim(),
       color: selectedColor,
-      description: habitDescription,
+      description: habitDescription.trim(),
       interval: selectedInterval,
       targetFrequency: targetFrequency,
       reminders: reminders,
@@ -50,8 +50,8 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
   void editHabit() {
     context.read<HabitsProvider>().editHabit(
       widget.habit!.copyWith(
-        name: habitName,
-        description: habitDescription,
+        name: habitName.trim(),
+        description: habitDescription.trim(),
         color: selectedColor,
         interval: selectedInterval,
         targetFrequency: targetFrequency,
@@ -63,7 +63,7 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
 
   void deleteHabit() {
     context.read<HabitsProvider>().deleteHabit(widget.habit!.id);
-    AppRouter.pop(true); 
+    AppRouter.pop(true);
   }
 
   void showDeleteConfirmationDialog() => showDialog(
@@ -164,9 +164,9 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
               ),
               icon: Icon(
                 LucideIcons.check,
-                color: habitName.isNotEmpty ? Colors.white : Colors.grey,
+                color: habitName.trim().isNotEmpty ? Colors.white : Colors.grey,
               ),
-              onPressed: habitName.isNotEmpty
+              onPressed: habitName.trim().isNotEmpty
                   ? (widget.habit != null ? editHabit : createHabit)
                   : null,
             ),
@@ -227,7 +227,10 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
                           padding: const EdgeInsets.all(4),
                           child: Row(
                             children: [
-                              _buildIntervalOption(HabitInterval.daily, 'Daily'),
+                              _buildIntervalOption(
+                                HabitInterval.daily,
+                                'Daily',
+                              ),
                               _buildIntervalOption(
                                 HabitInterval.weekly,
                                 'Weekly',
@@ -336,16 +339,16 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
                         GestureDetector(
                           onTap: () async {
                             final notificationService = NotificationService();
-                            final permissionsGranted =
-                                await notificationService.requestPermissions();
+                            final permissionsGranted = await notificationService
+                                .requestPermissions();
+
+                            if (!context.mounted) return;
 
                             if (!permissionsGranted) {
-                              if (mounted) {
-                                Toast.error(
-                                  context,
-                                  'Notification permissions are required for reminders',
-                                );
-                              }
+                              Toast.error(
+                                context,
+                                'Notification permissions are required for reminders',
+                              );
                               return;
                             }
 
@@ -354,9 +357,10 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
                                   context: context,
                                   isScrollControlled: true,
                                   showDragHandle: true,
-                                  builder: (context) => const AddReminderSheet(),
+                                  builder: (context) =>
+                                      const AddReminderSheet(),
                                 );
-                            if (reminder != null) {
+                            if (reminder != null && mounted) {
                               setState(() {
                                 reminders.add(reminder);
                               });
@@ -397,7 +401,7 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
                 ],
               ),
             ),
-          )
+          ),
         ),
       ),
     );

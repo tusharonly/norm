@@ -12,8 +12,8 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.currentState
-import HomeWidgetGlanceState
-import HomeWidgetGlanceStateDefinition
+import es.antonborri.home_widget.HomeWidgetGlanceState
+import es.antonborri.home_widget.HomeWidgetGlanceStateDefinition
 import androidx.glance.layout.*
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
@@ -31,12 +31,14 @@ import androidx.glance.unit.ColorProvider
 import android.net.Uri
 import es.antonborri.home_widget.HomeWidgetBackgroundIntent
 import org.json.JSONObject
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.time.format.TextStyle as DayNameStyle
 
 class HabitWidget : GlanceAppWidget() {
-
-    companion object {
-        private const val TAG = "HabitWidget"
-    }
 
     // CRITICAL: Required for home_widget to update the widget
     // See: https://docs.page/abausg/home_widget/setup/android
@@ -44,18 +46,17 @@ class HabitWidget : GlanceAppWidget() {
         get() = HomeWidgetGlanceStateDefinition()
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        Log.d(TAG, "provideGlance called - widget is refreshing")
         provideContent {
-            WidgetContent(context, currentState())
+            WidgetContent(currentState())
         }
     }
 
     @Composable
-    private fun WidgetContent(context: Context, currentState: HomeWidgetGlanceState) {
-        // Load data from home_widget state (managed by HomeWidgetGlanceStateDefinition)
-        val data = loadWidgetData(context, currentState)
-        Log.d(TAG, "WidgetContent recomposing with data: ${data != null}")
-        
+    private fun WidgetContent(currentState: HomeWidgetGlanceState) {
+        val habits = loadHabits(currentState)
+        val today = LocalDate.now()
+        val days = (6L downTo 0L).map { today.minusDays(it) }
+
         Column(
             modifier = GlanceModifier
                 .fillMaxWidth()
@@ -64,84 +65,65 @@ class HabitWidget : GlanceAppWidget() {
                 .padding(16.dp)
                 .clickable(actionStartActivity<MainActivity>())
         ) {
-            if (data != null) {
-                val habits = data.optJSONArray("habits")
-                val days = data.optJSONArray("days")
+            if (habits == null) {
+                EmptyState("No data yet\nOpen app to sync")
+            } else if (habits.isEmpty()) {
+                EmptyState("No habits yet\nTap to open app")
+            } else {
+                // Day labels row
+                Row(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                ) {
+                    // Empty space for habit names (fixed width to match habit names below)
+                    Spacer(modifier = GlanceModifier.width(90.dp))
 
-                if (habits != null && days != null) {
-                    // Day labels row
+                    // Small spacer to match habit row
+                    Spacer(modifier = GlanceModifier.width(8.dp))
+
+                    // Day labels (takes remaining space)
                     Row(
-                        modifier = GlanceModifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp)
+                        modifier = GlanceModifier.defaultWeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Empty space for habit names (fixed width to match habit names below)
-                        Spacer(modifier = GlanceModifier.width(90.dp))
-                        
-                        // Small spacer to match habit row
-                        Spacer(modifier = GlanceModifier.width(8.dp))
-                        
-                        // Day labels (takes remaining space)
-                        Row(
-                            modifier = GlanceModifier.defaultWeight(),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            for (i in 0 until 7) {
-                                if (i < days.length()) {
-                                    val day = days.getJSONObject(i)
-                                    val label = day.getString("label")
-                                    val isToday = day.getBoolean("isToday")
-                                    
-                                    Box(
-                                        modifier = GlanceModifier.defaultWeight(),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            style = TextStyle(
-                                                color = ColorProvider(
-                                                    if (isToday) 
-                                                        androidx.compose.ui.graphics.Color(0xFFa7e3fb) 
-                                                    else 
-                                                        androidx.compose.ui.graphics.Color(0x66808080)
-                                                ),
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        )
-                                    }
-                                }
+                        for (day in days) {
+                            Box(
+                                modifier = GlanceModifier.defaultWeight(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = day.dayOfWeek.getDisplayName(DayNameStyle.NARROW, Locale.ENGLISH),
+                                    style = TextStyle(
+                                        color = ColorProvider(
+                                            if (day == today) 
+                                                androidx.compose.ui.graphics.Color(0xFFa7e3fb) 
+                                            else 
+                                                androidx.compose.ui.graphics.Color(0x66808080)
+                                        ),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
                             }
                         }
                     }
-
-                    // Habits list (scrollable - no limit, all habits shown)
-                    LazyColumn(
-                        modifier = GlanceModifier.fillMaxWidth().defaultWeight()
-                    ) {
-                        val habitCount = habits.length() // Show all habits
-                        
-                        items(habitCount) { habitIndex ->
-                            val habit = habits.getJSONObject(habitIndex)
-                            HabitRow(habit)
-                        }
-                    }
-                } else {
-                    EmptyState("No habits yet\nTap to open app")
                 }
-            } else {
-                EmptyState("No data yet\nOpen app to sync")
+
+                // Habits list (scrollable - no limit, all habits shown)
+                LazyColumn(
+                    modifier = GlanceModifier.fillMaxWidth().defaultWeight()
+                ) {
+                    items(habits) { habit ->
+                        HabitRow(habit, days)
+                    }
+                }
             }
         }
     }
 
     @Composable
-    private fun HabitRow(habit: JSONObject) {
-        val habitId = habit.getString("id")
-        val name = habit.getString("name")
-        val colorInt = habit.getInt("color")
-        val completions = habit.getJSONArray("completions")
-        
+    private fun HabitRow(habit: WidgetHabit, days: List<LocalDate>) {
         Row(
             modifier = GlanceModifier
                 .fillMaxWidth()
@@ -154,7 +136,7 @@ class HabitWidget : GlanceAppWidget() {
                 contentAlignment = Alignment.CenterStart
             ) {
                 Text(
-                    text = name,
+                    text = habit.name,
                     style = TextStyle(
                         color = ColorProvider(androidx.compose.ui.graphics.Color.White),
                         fontSize = 14.sp,
@@ -173,37 +155,32 @@ class HabitWidget : GlanceAppWidget() {
                 horizontalAlignment = Alignment.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                for (i in 0 until 7) {
-                    val isCompleted = if (i < completions.length()) {
-                        completions.getBoolean(i)
-                    } else {
-                        false
-                    }
-                    
+                for (day in days) {
                     Box(
                         modifier = GlanceModifier
                             .defaultWeight()
-                            .padding(4.dp), // Add padding around click area
+                            .padding(vertical = 4.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         // Fixed size container for consistent click area with rounded ripple
                         Box(
                             modifier = GlanceModifier
-                                .size(24.dp)
+                                .fillMaxWidth()
+                                .height(24.dp)
                                 .cornerRadius(12.dp) // Rounded click ripple
                                 .clickable(
                                     onClick = actionRunCallback<ToggleHabitAction>(
                                         parameters = actionParametersOf(
-                                            ActionParameters.Key<String>("habitId") to habitId,
-                                            ActionParameters.Key<Int>("dayIndex") to i
+                                            HABIT_ID to habit.id,
+                                            DATE to day.format(DATE_FORMAT)
                                         )
                                     )
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
                             CompletionIndicator(
-                                isCompleted = isCompleted,
-                                color = androidx.compose.ui.graphics.Color(colorInt)
+                                isCompleted = day in habit.completedDates,
+                                color = androidx.compose.ui.graphics.Color(habit.color)
                             )
                         }
                     }
@@ -245,46 +222,55 @@ class HabitWidget : GlanceAppWidget() {
         }
     }
 
-    private fun loadWidgetData(context: Context, currentState: HomeWidgetGlanceState): JSONObject? {
+    /** Reads what WidgetService.dart saved, or null if there is nothing yet. */
+    private fun loadHabits(currentState: HomeWidgetGlanceState): List<WidgetHabit>? {
+        val json = currentState.preferences.getString("habits_data", null) ?: return null
         return try {
-            val prefs = context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
-            val json = prefs.getString("habits_data", null)
-            
-            Log.d(TAG, "=== Loading widget data ===")
-            Log.d(TAG, "Data length: ${json?.length ?: 0}")
-            Log.d(TAG, "Timestamp: ${System.currentTimeMillis()}")
-            
-            if (json != null) {
-                val data = JSONObject(json)
-                val habits = data.optJSONArray("habits")
-                val days = data.optJSONArray("days")
-                val timestamp = data.optLong("timestamp", 0)
-                
-                Log.d(TAG, "Parsed ${habits?.length() ?: 0} habits")
-                Log.d(TAG, "Parsed ${days?.length() ?: 0} days")
-                Log.d(TAG, "Data timestamp: $timestamp")
-                
-                // Log all habit names for debugging
-                if (habits != null && habits.length() > 0) {
-                    Log.d(TAG, "Habit names:")
-                    for (i in 0 until habits.length()) {
-                        val habit = habits.getJSONObject(i)
-                        Log.d(TAG, "  ${i + 1}. ${habit.getString("name")}")
-                    }
-                }
-                
-                Log.d(TAG, "=== Widget data loaded successfully ===")
-                data
-            } else {
-                Log.w(TAG, "No widget data found in shared preferences")
-                null
+            val data = JSONObject(json)
+            val habits = data.getJSONArray("habits")
+            List(habits.length()) { index ->
+                val habit = habits.getJSONObject(index)
+                WidgetHabit(
+                    id = habit.getString("id"),
+                    name = habit.getString("name"),
+                    color = habit.getInt("color"),
+                    completedDates = completedDates(habit, data),
+                )
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error loading widget data", e)
+            Log.e("HabitWidget", "Error loading widget data", e)
             null
         }
     }
+
+    private fun completedDates(habit: JSONObject, data: JSONObject): Set<LocalDate> {
+        habit.optJSONArray("completedDates")?.let { dates ->
+            return List(dates.length()) { LocalDate.parse(dates.getString(it), DATE_FORMAT) }.toSet()
+        }
+        // Up to 0.3.1 the app saved 7 flags ending on the day it wrote them. They
+        // stay in place after an update until the app is opened.
+        val savedOn = Instant.ofEpochMilli(data.getLong("timestamp"))
+            .atZone(ZoneId.systemDefault()).toLocalDate()
+        val completions = habit.getJSONArray("completions")
+        return (0 until completions.length())
+            .filter { completions.getBoolean(it) }
+            .map { savedOn.minusDays(6L - it) }
+            .toSet()
+    }
 }
+
+private class WidgetHabit(
+    val id: String,
+    val name: String,
+    val color: Int,
+    val completedDates: Set<LocalDate>,
+)
+
+/** Same format as DateTime.onlydate in the Flutter code. */
+private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy", Locale.US)
+
+private val HABIT_ID = ActionParameters.Key<String>("habitId")
+private val DATE = ActionParameters.Key<String>("date")
 
 /**
  * Action callback to handle habit completion toggles from the widget
@@ -295,20 +281,13 @@ class ToggleHabitAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        val habitId = parameters[ActionParameters.Key<String>("habitId")]
-        val dayIndex = parameters[ActionParameters.Key<Int>("dayIndex")]
-        
-        Log.d("ToggleHabitAction", "Toggle habit: $habitId, day: $dayIndex")
-        
-        if (habitId != null && dayIndex != null) {
-            // Send broadcast to Flutter to toggle the habit
-            val backgroundIntent = HomeWidgetBackgroundIntent.getBroadcast(
-                context,
-                Uri.parse("norm://toggleHabit?habitId=$habitId&dayIndex=$dayIndex")
-            )
-            backgroundIntent.send()
-            
-            Log.d("ToggleHabitAction", "Broadcast sent to toggle habit")
-        }
+        val habitId = parameters[HABIT_ID] ?: return
+        val date = parameters[DATE] ?: return
+
+        // Handled by backgroundCallback in main.dart
+        HomeWidgetBackgroundIntent.getBroadcast(
+            context,
+            Uri.parse("norm://toggleHabit?habitId=$habitId&date=$date")
+        ).send()
     }
 }

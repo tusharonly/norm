@@ -60,6 +60,17 @@
                 android:resource="@xml/habit_widget_info" />
         </receiver>
 
+        <!-- Redraws the home widget when the day changes -->
+        <receiver
+            android:name="es.antonborri.home_widget.HomeWidgetScheduledUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Home Widget Background Receiver for Interactive Widgets -->
         <receiver
             android:name="es.antonborri.home_widget.HomeWidgetBackgroundReceiver"
