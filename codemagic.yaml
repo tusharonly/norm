@@ -1,0 +1,49 @@
+# Builds a tagged version and uploads it to Google Play.
+#
+# Needs these in Codemagic:
+# - an Android keystore with the reference name norm_keystore
+# - a variable group google_play with the secret
+#   GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS, a service account's JSON key
+workflows:
+  play-store:
+    name: Play Store
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      flutter: 3.50.4
+      java: 21
+      android_signing:
+        - norm_keystore
+      groups:
+        - google_play
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'v*'
+          include: true
+    scripts:
+      - name: Check that the tag matches the version in pubspec.yaml
+        script: |
+          version=$(sed -n 's/^version: *\([^+]*\)+.*/\1/p' pubspec.yaml)
+          tag=${CM_TAG#v}
+          # Builds started by hand have no tag.
+          if [ -n "$CM_TAG" ] && [ "${tag%%-*}" != "$version" ]; then
+            echo "Tag $CM_TAG does not match version $version in pubspec.yaml"
+            exit 1
+          fi
+      - name: Get packages
+        script: flutter pub get --enforce-lockfile
+      - name: Analyze
+        script: flutter analyze
+      - name: Test
+        script: flutter test
+      - name: Build app bundle
+        script: flutter build appbundle --release
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
+    publishing:
+      google_play:
+        credentials: $GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+        # Promote the release to production in the Play Console.
+        track: internal
