@@ -23,34 +23,10 @@ Norm is a minimal habit tracker that focuses on quick daily logging. The home sc
 
 ## How it looks
 
-<div>
-  <kbd><img src="screenshots/home_widget_page.png" width="200"></kbd>
-  <kbd><img src="screenshots/home_list_page.png" width="200"></kbd>
-  <kbd><img src="screenshots/create_habit_page.png" width="200"></kbd>
-</div>
+<p align="center">
+  <img src="public/play-store/1.png" width="24%" alt="Norm habit tracker in dark mode, showing a week of habits" /><img src="public/play-store/2.png" width="24%" alt="Daily habit list where each habit is ticked off with one tap" /><img src="public/play-store/3.png" width="24%" alt="A 48-day streak and a monthly calendar for a reading habit" /><img src="public/play-store/4.png" width="24%" alt="History view showing months of progress for each habit" />
+</p>
 
-<br />
-
-<details>
-  <summary>See full screenshots</summary>
-  <div align="center">
-    <kbd><img src="screenshots/home_widget_page.png" width="200"></kbd>
-    <kbd><img src="screenshots/home_list_page.png" width="200"></kbd>
-    <kbd><img src="screenshots/create_habit_page.png" width="200"></kbd>
-  </div>
-
-  <br/>
-
-  <div align="center">
-    <kbd><img src="screenshots/details_page.png" width="200"></kbd>
-    <kbd><img src="screenshots/settings_page.png" width="200"></kbd>
-    <kbd><img src="screenshots/reminders_page.png" width="200"></kbd>
-  </div>
-
-  <br/>
-
-  <div align="center">
-    <kbd><img src="screenshots/notification_page.png" width="200"></kbd>
-  </div>
-
-</details>
+<p align="center">
+  <img src="public/play-store/5.png" width="24%" alt="Home screen widget showing the last seven days of four habits" /><img src="public/play-store/6.png" width="24%" alt="Picking a color and a shape for a habit" /><img src="public/play-store/7.png" width="24%" alt="Setting an 8:00 AM reminder for every day of the week" /><img src="public/play-store/8.png" width="24%" alt="Norm has no ads and no account, is open source and works offline" />
+</p>
