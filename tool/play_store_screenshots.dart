@@ -1,11 +1,11 @@
 /// Draws the Play Store screenshots, using the real pages of the app, and the
-/// feature graphic:
+/// feature graphic and the header of the developer page:
 ///
 ///     flutter test tool/play_store_screenshots.dart
 ///
 /// Google Play wants them without transparency, so convert them afterwards:
 ///
-///     mogrify -alpha off -define png:color-type=2 public/play-store/*.png public/feature-graphic.png
+///     mogrify -alpha off -define png:color-type=2 public/play-store/*.png public/feature-graphic.png public/developer-header.png
 ///
 /// The frames are cut from one wide strip, so that things can reach from one
 /// into the next.
@@ -1079,6 +1079,47 @@ final _featureGraphic = <Widget>[
   ),
 ];
 
+/// The top of the developer page, which shows the name itself. It is cropped to
+/// a wide strip, so the characters are in the middle.
+final _developerHeader = <Widget>[
+  for (final (x, y, size, shape, color) in [
+    (150.0, 130.0, 130.0, MaterialShapes.flower, _pink),
+    (520.0, 220.0, 60.0, MaterialShapes.circle, Colors.white),
+    (860.0, 90.0, 100.0, MaterialShapes.cookie9Sided, _lavender),
+    (1290.0, 210.0, 70.0, MaterialShapes.heart, _coral),
+    (1520.0, 80.0, 120.0, MaterialShapes.sunny, _yellow),
+    (1850.0, 230.0, 80.0, MaterialShapes.clover4Leaf, Colors.white),
+    (100.0, 900.0, 80.0, MaterialShapes.sunny, _yellow),
+    (420.0, 980.0, 120.0, MaterialShapes.clover4Leaf, _lavender),
+    (800.0, 910.0, 60.0, MaterialShapes.flower, Colors.white),
+    (1130.0, 1000.0, 100.0, MaterialShapes.circle, _pink),
+    (1500.0, 900.0, 70.0, MaterialShapes.cookie9Sided, _lime),
+    (1800.0, 960.0, 130.0, MaterialShapes.puffyDiamond, Colors.white),
+  ])
+    Positioned(left: x, top: y, child: _shape(shape, color, size)),
+  for (final (index, (shape, color, mood, y, turn)) in [
+    (MaterialShapes.cookie9Sided, Colors.white, _Mood.excited, 440.0, -0.08),
+    (MaterialShapes.clover4Leaf, _coral, _Mood.wink, 470.0, 0.06),
+    (MaterialShapes.sunny, _lime, _Mood.happy, 430.0, -0.04),
+    (MaterialShapes.puffyDiamond, _lavender, _Mood.excited, 465.0, 0.05),
+    (MaterialShapes.circle, _pink, _Mood.happy, 445.0, -0.05),
+    (MaterialShapes.flower, _yellow, _Mood.wow, 460.0, 0.08),
+  ].indexed)
+    Positioned(
+      left: 100 + index * 317,
+      top: y,
+      child: _Buddy(
+        shape,
+        color,
+        264,
+        mood: mood,
+        turn: turn,
+        look: Offset((2.5 - index) * 0.25, 0),
+        hasLegs: true,
+      ),
+    ),
+];
+
 Future<void> _loadFonts() async {
   final manifest =
       json.decode(await rootBundle.loadString('FontManifest.json')) as List;
@@ -1089,6 +1130,40 @@ Future<void> _loadFonts() async {
     }
     await loader.load();
   }
+}
+
+Future<void> _drawBanner(
+  WidgetTester tester,
+  String path,
+  Size size,
+  List<Widget> children, {
+  double pixelRatio = 1,
+}) async {
+  await tester.runAsync(_loadFonts);
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
+  final key = GlobalKey();
+  await tester.pumpWidget(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: RepaintBoundary(
+        key: key,
+        child: Material(
+          color: _blue,
+          child: Stack(children: children),
+        ),
+      ),
+    ),
+  );
+  final boundary =
+      key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  await tester.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: pixelRatio);
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    File(path).writeAsBytesSync(png!.buffer.asUint8List());
+  });
 }
 
 void main() {
@@ -1175,33 +1250,21 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 1)));
 
   testWidgets('draws the feature graphic', (tester) async {
-    await tester.runAsync(_loadFonts);
-    const size = Size(1024, 500);
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    final key = GlobalKey();
-    await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: RepaintBoundary(
-          key: key,
-          child: Material(
-            color: _blue,
-            child: Stack(children: _featureGraphic),
-          ),
-        ),
-      ),
+    await _drawBanner(
+      tester,
+      'public/feature-graphic.png',
+      const Size(1024, 500),
+      _featureGraphic,
     );
-    final boundary =
-        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    await tester.runAsync(() async {
-      final image = await boundary.toImage();
-      final png = await image.toByteData(format: ui.ImageByteFormat.png);
-      File(
-        'public/feature-graphic.png',
-      ).writeAsBytesSync(png!.buffer.asUint8List());
-    });
+  }, timeout: const Timeout(Duration(minutes: 1)));
+
+  testWidgets('draws the developer page header', (tester) async {
+    await _drawBanner(
+      tester,
+      'public/developer-header.png',
+      const Size(2048, 1152),
+      _developerHeader,
+      pixelRatio: 2,
+    );
   }, timeout: const Timeout(Duration(minutes: 1)));
 }
