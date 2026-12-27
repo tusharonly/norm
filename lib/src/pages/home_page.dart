@@ -1,13 +1,18 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:norm/src/models/habit_model.dart';
 import 'package:norm/src/pages/create_or_edit_habit_page.dart';
 import 'package:norm/src/pages/habit_details_page.dart';
 import 'package:norm/src/pages/settings_page.dart';
 import 'package:norm/src/providers/habits_provider.dart';
+import 'package:norm/src/providers/settings_provider.dart';
 import 'package:norm/src/router.dart';
-import 'package:norm/src/theme.dart';
-import 'package:norm/src/utils/extensions.dart';
+import 'package:norm/src/widgets/add_button.dart';
+import 'package:norm/src/widgets/habit_day_row.dart';
+import 'package:norm/src/widgets/habit_history_tile.dart';
+import 'package:norm/src/widgets/habit_row.dart';
+import 'package:norm/src/widgets/tile_group.dart';
 import 'package:provider/provider.dart';
 
 class HomePage extends StatefulWidget {
@@ -41,202 +46,182 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<HabitsProvider>();
+
     return Scaffold(
       appBar: AppBar(
-        title: Text('Habits'),
-        leading: IconButton(
-          style: IconButton.styleFrom(
-            backgroundColor: AppColors.cardBackgroundColor,
-          ),
-          onPressed: () {
-            AppRouter.push(SettingsPage());
-          },
-          iconSize: 20,
-          icon: Icon(LucideIcons.settings),
+        toolbarHeight: 72,
+        title: Text(
+          'Habits',
+          style: Theme.of(
+            context,
+          ).textTheme.headlineLargeEmphasized,
         ),
-        titleSpacing: 0,
         actions: [
-          IconButton(
-            style: IconButton.styleFrom(
-              backgroundColor: AppColors.primaryColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            onPressed: () {
-              AppRouter.push(CreateOrEditHabitPage(), fullscreenDialog: true);
-            },
-            icon: Icon(LucideIcons.plus, color: Colors.black),
+          IconButton.filledTonal(
+            tooltip: 'Settings',
+            onPressed: () => AppRouter.push(const SettingsPage()),
+            icon: const Icon(Symbols.settings_rounded),
           ),
-          SizedBox(width: 8),
+          const SizedBox(width: 12),
         ],
       ),
-
+      floatingActionButton: AddButton(
+        tooltip: 'New habit',
+        onPressed: () => AppRouter.push(
+          const CreateOrEditHabitPage(),
+          fullscreenDialog: true,
+        ),
+      ),
       body: SafeArea(
-        child: Consumer<HabitsProvider>(
-          builder: (context, hp, child) {
-            if (hp.habits.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: kToolbarHeight + 16),
-                  child: Text(
-                    "Tap + to add your first habit.",
-                    style: TextStyle(color: AppColors.secondaryTextColor),
-                  ),
-                ),
-              );
-            }
-            return Padding(
-              padding: const EdgeInsets.only(
-                top: 16.0,
-                left: 16.0,
-                bottom: 16.0,
-                right: 16.0,
-              ),
-              child: ListView(
-                physics: AlwaysScrollableScrollPhysics(),
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: Text(
-                          '',
-                          style: TextStyle(fontSize: 16),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 7,
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            return Row(
-                              children: List.generate(
-                                7,
-                                (index) {
-                                  final isToday = index == 0;
-                                  final date = DateTime.now().addDays(-index);
-                                  return Container(
-                                    alignment: Alignment.center,
-                                    width: constraints.maxWidth / 7,
-                                    color: AppColors.scaffoldBackgroundColor,
-                                    child: Text(
-                                      DateFormat.E().format(date)[0],
-                                      style: TextStyle(
-                                        color: isToday
-                                            ? AppColors.primaryColor
-                                            : AppColors.secondaryTextColor
-                                                  .withValues(alpha: 0.4),
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ).reversed.toList(),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 16),
-                  Column(
-                    children: List.generate(
-                      hp.habits.length,
-                      (index) {
-                        final habit = hp.habits.values.toList()[index];
+        bottom: false,
+        child: provider.habits.isEmpty
+            ? const _EmptyState()
+            : _HabitList(provider: provider),
+      ),
+    );
+  }
+}
 
-                        return Row(
-                          children: [
-                            Expanded(
-                              flex: 3,
-                              child: InkWell(
-                                splashFactory: NoSplash.splashFactory,
-                                highlightColor: Colors.transparent,
-                                hoverColor: Colors.transparent,
-                                focusColor: Colors.transparent,
-                                onTap: () {
-                                  AppRouter.push(
-                                    HabitDetailsPage(habit: habit),
-                                    fullscreenDialog: true,
-                                  );
-                                },
-                                child: Text(
-                                  habit.name,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    overflow: TextOverflow.ellipsis,
-                                    color: AppColors.primaryTextColor,
-                                  ),
-                                  maxLines: 1,
-                                ),
-                              ),
-                            ),
-                            Expanded(
-                              flex: 7,
-                              child: LayoutBuilder(
-                                builder: (context, constraints) {
-                                  return Row(
-                                    children: List.generate(
-                                      7,
-                                      (index) {
-                                        final date = DateTime.now().addDays(
-                                          index - 6,
-                                        );
-                                        final isDone = habit.isCompletedForDate(
-                                          date,
-                                        );
+class _HabitList extends StatelessWidget {
+  const _HabitList({required this.provider});
 
-                                        return InkWell(
-                                          splashFactory: NoSplash.splashFactory,
-                                          highlightColor: Colors.transparent,
-                                          hoverColor: Colors.transparent,
-                                          focusColor: Colors.transparent,
-                                          onTap: () {
-                                            hp.toggleHabitDone(
-                                              id: habit.id,
-                                              date: date,
-                                            );
-                                          },
-                                          child: SizedBox(
-                                            width: constraints.maxWidth / 7,
-                                            height: 35,
-                                            child: Center(
-                                              child: AnimatedContainer(
-                                                duration: Duration(
-                                                  milliseconds: 500,
-                                                ),
-                                                curve: Curves.elasticOut,
-                                                width: isDone ? 18 : 8,
-                                                height: isDone ? 18 : 8,
-                                                decoration: BoxDecoration(
-                                                  color: habit.color.withValues(
-                                                    alpha: isDone ? 1 : 0.4,
-                                                  ),
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                        isDone ? 4 : 10,
-                                                      ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ],
+  final HabitsProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final view = context.watch<SettingsProvider>().homeView;
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        12,
+        8,
+        12,
+        // Leaves room to scroll the last habit clear of the button.
+        MediaQuery.paddingOf(context).bottom + 104,
+      ),
+      children: [
+        if (view == HomeView.week) ...[
+          const _WeekHeader(),
+          const SizedBox(height: 8),
+        ],
+        TileGroup(
+          children: [
+            for (final habit in provider.habits.values)
+              _buildHabit(view, habit),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHabit(HomeView view, HabitModel habit) {
+    final key = ValueKey(habit.id);
+    void onTap() => AppRouter.push(
+      HabitDetailsPage(habit: habit),
+      fullscreenDialog: true,
+    );
+    void onToggle(DateTime date) =>
+        provider.toggleHabitDone(id: habit.id, date: date);
+
+    return switch (view) {
+      HomeView.day => HabitDayRow(
+        key: key,
+        habit: habit,
+        onTap: onTap,
+        onToggle: onToggle,
+      ),
+      HomeView.week => HabitRow(
+        key: key,
+        habit: habit,
+        onTap: onTap,
+        onToggle: onToggle,
+      ),
+      HomeView.history => HabitHistoryTile(
+        key: key,
+        habit: habit,
+        onTap: onTap,
+        onToggle: onToggle,
+      ),
+    };
+  }
+}
+
+class _WeekHeader extends StatelessWidget {
+  const _WeekHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return ExcludeSemantics(
+      child: WeekGridRow(
+        leading: const SizedBox(),
+        dayBuilder: (date, isToday) => Container(
+          height: 32,
+          alignment: Alignment.center,
+          decoration: isToday
+              ? ShapeDecoration(
+                  color: colors.primary,
+                  shape: MaterialShapeBorder(shape: MaterialShapes.circle),
+                )
+              : null,
+          child: Text(
+            DateFormat.E().format(date)[0],
+            textScaler: TextScaler.noScaling,
+            style: theme.textTheme.labelLargeEmphasized?.copyWith(
+              color: isToday ? colors.onPrimary : colors.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(32, 32, 32, 120),
+        child: Column(
+          children: [
+            Container(
+              width: 160,
+              height: 160,
+              decoration: ShapeDecoration(
+                color: colors.primaryContainer,
+                shape: MaterialShapeBorder(shape: MaterialShapes.cookie9Sided),
               ),
-            );
-          },
+              child: Icon(
+                Symbols.psychiatry_rounded,
+                size: 72,
+                fill: 1,
+                color: colors.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(height: 32),
+            Text(
+              'Start with one habit',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineMediumEmphasized,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Add something small you want to do regularly, then tick it off here each day.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
     );

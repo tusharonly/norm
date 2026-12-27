@@ -8,6 +8,7 @@ class InputSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       spacing: 8,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -17,9 +18,8 @@ class InputSection extends StatelessWidget {
             padding: const EdgeInsets.only(left: 16.0),
             child: Text(
               title!,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
+              style: theme.textTheme.titleSmallEmphasized?.copyWith(
+                color: theme.colorScheme.primary,
               ),
             ),
           ),

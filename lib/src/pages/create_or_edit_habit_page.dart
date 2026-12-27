@@ -1,6 +1,7 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:norm/src/models/habit_model.dart';
+import 'package:norm/src/models/habit_shape.dart';
 import 'package:norm/src/models/reminder_model.dart';
 import 'package:norm/src/providers/habits_provider.dart';
 import 'package:norm/src/router.dart';
@@ -9,9 +10,13 @@ import 'package:norm/src/theme.dart';
 import 'package:norm/src/utils/toast.dart';
 import 'package:norm/src/widgets/add_reminder_sheet.dart';
 import 'package:norm/src/widgets/color_picker_row.dart';
+import 'package:norm/src/widgets/connected_buttons.dart';
+import 'package:norm/src/widgets/habit_row.dart';
 import 'package:norm/src/widgets/input_section.dart';
 import 'package:norm/src/widgets/reminder_card.dart';
+import 'package:norm/src/widgets/shape_picker.dart';
 import 'package:norm/src/widgets/text_field.dart';
+import 'package:norm/src/widgets/tile_group.dart';
 import 'package:provider/provider.dart';
 
 class CreateOrEditHabitPage extends StatefulWidget {
@@ -24,7 +29,8 @@ class CreateOrEditHabitPage extends StatefulWidget {
 }
 
 class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
-  Color selectedColor = AppColors.habitColors.first;
+  Color selectedColor = AppColors.habitColors.first.color;
+  HabitShape selectedShape = HabitShape.cookie;
 
   String habitName = '';
   String habitDescription = '';
@@ -39,6 +45,7 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
     context.read<HabitsProvider>().createHabit(
       name: habitName.trim(),
       color: selectedColor,
+      shape: selectedShape,
       description: habitDescription.trim(),
       interval: selectedInterval,
       targetFrequency: targetFrequency,
@@ -53,6 +60,7 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
         name: habitName.trim(),
         description: habitDescription.trim(),
         color: selectedColor,
+        shape: selectedShape,
         interval: selectedInterval,
         targetFrequency: targetFrequency,
         reminders: reminders,
@@ -66,51 +74,83 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
     AppRouter.pop(true);
   }
 
-  void showDeleteConfirmationDialog() => showDialog(
+  void showDeleteConfirmationDialog(BuildContext context) => showDialog(
     context: context,
-    builder: (BuildContext context) {
+    builder: (context) {
+      final colors = Theme.of(context).colorScheme;
       return AlertDialog(
-        backgroundColor: AppColors.cardBackgroundColor,
+        icon: Icon(Symbols.delete_rounded, color: colors.error),
         title: Text(
-          'Delete Habit',
-          style: TextStyle(
-            color: AppColors.primaryTextColor,
-            fontWeight: FontWeight.w600,
-          ),
+          'Delete habit?',
+          style: Theme.of(context).textTheme.headlineSmallEmphasized,
         ),
         content: Text(
-          'Are you sure you want to delete "${widget.habit!.name}"? This action cannot be undone.',
-          style: TextStyle(
-            color: AppColors.secondaryTextColor,
-          ),
+          '"${widget.habit!.name}" and its history will be deleted. This can\'t be undone.',
         ),
         actions: [
-          TextButton(
-            onPressed: AppRouter.pop,
-            child: Text(
-              'Cancel',
-              style: TextStyle(
-                color: AppColors.secondaryTextColor,
-              ),
+          TextButton(onPressed: AppRouter.pop, child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.error,
+              foregroundColor: colors.onError,
             ),
-          ),
-          TextButton(
             onPressed: () {
               AppRouter.pop(true);
               deleteHabit();
             },
-            child: Text(
-              'Delete',
-              style: TextStyle(
-                color: AppColors.dangerColor,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            child: const Text('Delete'),
           ),
         ],
       );
     },
   );
+
+  void selectInterval(HabitInterval interval) {
+    if (interval == selectedInterval) return;
+    setState(() {
+      selectedInterval = interval;
+      targetFrequency = switch (interval) {
+        HabitInterval.daily => 1,
+        HabitInterval.weekly => 3,
+        HabitInterval.monthly => 10,
+      };
+    });
+  }
+
+  Future<void> addReminder(BuildContext context) async {
+    final permissionsGranted = await NotificationService().requestPermissions();
+    if (!context.mounted) return;
+
+    if (!permissionsGranted) {
+      Toast.error(
+        context,
+        'Notification permissions are required for reminders',
+      );
+      return;
+    }
+
+    final reminder = await showModalBottomSheet<ReminderModel>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => const AddReminderSheet(),
+    );
+    if (reminder != null && mounted) {
+      setState(() => reminders.add(reminder));
+    }
+  }
+
+  /// The habit as it will look in the list, with today ticked off.
+  HabitModel get preview =>
+      (widget.habit ??
+              HabitModel(id: '', name: '', color: selectedColor, order: 0))
+          .copyWith(
+            name: habitName.trim().isEmpty ? 'Your habit' : habitName.trim(),
+            color: selectedColor,
+            shape: selectedShape,
+            interval: selectedInterval,
+            targetFrequency: targetFrequency,
+          )
+          .withCompletion(DateTime.now(), completed: true);
 
   @override
   void initState() {
@@ -118,6 +158,7 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
       habitName = widget.habit!.name;
       habitDescription = widget.habit!.description;
       selectedColor = widget.habit!.color;
+      selectedShape = widget.habit!.shape;
       selectedInterval = widget.habit!.interval;
       targetFrequency = widget.habit!.targetFrequency;
       reminders = List.from(widget.habit!.reminders);
@@ -138,335 +179,228 @@ class _CreateOrEditHabitPageState extends State<CreateOrEditHabitPage> {
 
   @override
   Widget build(BuildContext context) {
+    // The page takes on the colour of the habit.
+    return AnimatedTheme(
+      data: AppTheme.seeded(Theme.of(context).brightness, selectedColor),
+      child: Builder(builder: _buildPage),
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
+    final theme = Theme.of(context);
+    final isEditing = widget.habit != null;
+    final canSave = habitName.trim().isNotEmpty;
+
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.habit != null ? 'Edit Habit' : 'New Habit'),
-          titleSpacing: 0,
           leading: IconButton(
-            icon: Icon(LucideIcons.x, color: Colors.white),
+            tooltip: 'Close',
+            icon: const Icon(Symbols.close_rounded),
             onPressed: AppRouter.pop,
           ),
+          title: Text(
+            isEditing ? 'Edit habit' : 'New habit',
+            style: theme.textTheme.headlineSmallEmphasized,
+          ),
           actions: [
-            if (widget.habit != null)
+            if (isEditing)
               IconButton.filledTonal(
+                tooltip: 'Delete habit',
                 style: IconButton.styleFrom(
-                  backgroundColor: AppColors.dangerColor,
+                  backgroundColor: theme.colorScheme.errorContainer,
+                  foregroundColor: theme.colorScheme.onErrorContainer,
                 ),
-                icon: Icon(LucideIcons.trash, color: Colors.white, size: 20),
-                onPressed: showDeleteConfirmationDialog,
+                icon: const Icon(Symbols.delete_rounded),
+                onPressed: () => showDeleteConfirmationDialog(context),
               ),
-            SizedBox(width: 8),
-            IconButton.filledTonal(
-              style: IconButton.styleFrom(
-                backgroundColor: AppColors.successColor,
-              ),
-              icon: Icon(
-                LucideIcons.check,
-                color: habitName.trim().isNotEmpty ? Colors.white : Colors.grey,
-              ),
-              onPressed: habitName.trim().isNotEmpty
-                  ? (widget.habit != null ? editHabit : createHabit)
-                  : null,
-            ),
-            SizedBox(width: 8),
+            const SizedBox(width: 12),
           ],
         ),
         body: SafeArea(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Column(
-                spacing: 16,
-                children: [
-                  InputSection(
-                    title: "Name",
-                    child: AppTextField(
-                      hint: 'eg. Running',
-                      controller: nameController,
-                      onChanged: (name) => setState(() => habitName = name),
-                    ),
-                  ),
-                  InputSection(
-                    title: "Description",
-                    child: AppTextField(
-                      hint: 'eg. Run 5km daily',
-                      controller: descriptionController,
-                      onChanged: (description) =>
-                          setState(() => habitDescription = description),
-                    ),
-                  ),
-                  InputSection(
-                    title: "Color",
-                    child: Card(
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30.0),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: ColorPickerRow(
-                          onColorSelected: (color) {
-                            setState(() => selectedColor = color);
-                          },
-                          selectedColor: selectedColor,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+                  children: [
+                    ExcludeSemantics(
+                      child: IgnorePointer(
+                        child: TileGroup(
+                          color: theme.colorScheme.surfaceContainerHigh,
+                          children: [HabitRow(habit: preview)],
                         ),
                       ),
                     ),
-                  ),
-                  InputSection(
-                    title: "Interval",
-                    child: Column(
-                      children: [
-                        Container(
-                          decoration: BoxDecoration(
-                            color: AppColors.cardBackgroundColor,
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          padding: const EdgeInsets.all(4),
-                          child: Row(
-                            children: [
-                              _buildIntervalOption(
-                                HabitInterval.daily,
-                                'Daily',
-                              ),
-                              _buildIntervalOption(
-                                HabitInterval.weekly,
-                                'Weekly',
-                              ),
-                              _buildIntervalOption(
-                                HabitInterval.monthly,
-                                'Monthly',
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (selectedInterval != HabitInterval.daily)
-                          Container(
-                            margin: const EdgeInsets.only(top: 4),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ).copyWith(left: 16),
-                            decoration: BoxDecoration(
-                              color: AppColors.cardBackgroundColor,
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '$targetFrequency times per ${selectedInterval == HabitInterval.weekly ? 'week' : 'month'}',
-                                    style: TextStyle(
-                                      color: AppColors.primaryTextColor,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withAlpha(50),
-                                    borderRadius: BorderRadius.circular(30),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      _buildFrequencyButton(
-                                        icon: LucideIcons.minus,
-                                        onTap: targetFrequency > 1
-                                            ? () => setState(
-                                                () => targetFrequency--,
-                                              )
-                                            : null,
-                                      ),
-                                      Container(
-                                        constraints: BoxConstraints(
-                                          minWidth: 40,
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: Text(
-                                          '$targetFrequency',
-                                          style: TextStyle(
-                                            color: AppColors.primaryTextColor,
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                      _buildFrequencyButton(
-                                        icon: LucideIcons.plus,
-                                        onTap: () {
-                                          if (selectedInterval ==
-                                                  HabitInterval.weekly &&
-                                              targetFrequency >= 6) {
-                                            return;
-                                          }
-                                          if (selectedInterval ==
-                                                  HabitInterval.monthly &&
-                                              targetFrequency >= 25) {
-                                            return;
-                                          }
-                                          setState(() => targetFrequency++);
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
+                    const SizedBox(height: 24),
+                    InputSection(
+                      title: 'Name',
+                      child: AppTextField(
+                        hint: 'e.g. Running',
+                        controller: nameController,
+                        onChanged: (name) => setState(() => habitName = name),
+                      ),
                     ),
-                  ),
-                  InputSection(
-                    title: "Reminders",
-                    child: Column(
-                      spacing: 8,
-                      children: [
-                        if (reminders.isNotEmpty)
-                          ...reminders.map(
-                            (reminder) => ReminderCard(
+                    const SizedBox(height: 24),
+                    InputSection(
+                      title: 'Description',
+                      child: AppTextField(
+                        hint: 'e.g. Run 5 km',
+                        controller: descriptionController,
+                        onChanged: (description) =>
+                            setState(() => habitDescription = description),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    InputSection(
+                      title: 'Color',
+                      child: TileGroup(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: ColorPickerRow(
+                              onColorSelected: (color) =>
+                                  setState(() => selectedColor = color),
+                              selectedColor: selectedColor,
+                              shape: selectedShape,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    InputSection(
+                      title: 'Shape',
+                      child: TileGroup(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: ShapePicker(
+                              onShapeSelected: (shape) =>
+                                  setState(() => selectedShape = shape),
+                              selectedShape: selectedShape,
+                              color: selectedColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    InputSection(
+                      title: 'How often',
+                      child: Column(
+                        spacing: 8,
+                        children: [
+                          ConnectedButtons(
+                            options: const {
+                              HabitInterval.daily: 'Daily',
+                              HabitInterval.weekly: 'Weekly',
+                              HabitInterval.monthly: 'Monthly',
+                            },
+                            selected: {selectedInterval},
+                            onPressed: selectInterval,
+                          ),
+                          if (selectedInterval != HabitInterval.daily)
+                            _buildFrequency(context),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    InputSection(
+                      title: 'Reminders',
+                      child: TileGroup(
+                        children: [
+                          for (final reminder in reminders)
+                            ReminderCard(
                               reminder: reminder,
-                              onDelete: () {
-                                setState(() {
-                                  reminders.remove(reminder);
-                                });
-                              },
+                              onDelete: () =>
+                                  setState(() => reminders.remove(reminder)),
                             ),
+                          ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 4,
+                            ),
+                            leading: Icon(
+                              Symbols.notification_add_rounded,
+                              color: theme.colorScheme.primary,
+                            ),
+                            title: Text(
+                              'Add reminder',
+                              style: theme.textTheme.titleMediumEmphasized,
+                            ),
+                            onTap: () => addReminder(context),
                           ),
-                        GestureDetector(
-                          onTap: () async {
-                            final notificationService = NotificationService();
-                            final permissionsGranted = await notificationService
-                                .requestPermissions();
-
-                            if (!context.mounted) return;
-
-                            if (!permissionsGranted) {
-                              Toast.error(
-                                context,
-                                'Notification permissions are required for reminders',
-                              );
-                              return;
-                            }
-
-                            final reminder =
-                                await showModalBottomSheet<ReminderModel>(
-                                  context: context,
-                                  isScrollControlled: true,
-                                  showDragHandle: true,
-                                  builder: (context) =>
-                                      const AddReminderSheet(),
-                                );
-                            if (reminder != null && mounted) {
-                              setState(() {
-                                reminders.add(reminder);
-                              });
-                            }
-                          },
-                          child: Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            decoration: BoxDecoration(
-                              color: AppColors.cardBackgroundColor,
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  LucideIcons.plus,
-                                  size: 18,
-                                  color: AppColors.primaryColor,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'Add Reminder',
-                                  style: TextStyle(
-                                    color: AppColors.primaryColor,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 20),
-                ],
+                  ],
+                ),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    sizeVariant: ButtonSizeVariant.medium,
+                  ),
+                  onPressed: canSave
+                      ? (isEditing ? editHabit : createHabit)
+                      : null,
+                  child: Text(isEditing ? 'Save changes' : 'Create habit'),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildIntervalOption(HabitInterval interval, String label) {
-    final isSelected = selectedInterval == interval;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            selectedInterval = interval;
-            if (selectedInterval == HabitInterval.daily) {
-              targetFrequency = 1;
-            } else if (selectedInterval == HabitInterval.weekly) {
-              targetFrequency = 3;
-            } else {
-              targetFrequency = 10;
-            }
-          });
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeInOut,
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected ? AppColors.primaryColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(30),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: isSelected ? Colors.black : AppColors.secondaryTextColor,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              fontSize: 14,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildFrequency(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final isWeekly = selectedInterval == HabitInterval.weekly;
+    final max = isWeekly ? 6 : 25;
 
-  Widget _buildFrequencyButton({
-    required IconData icon,
-    required VoidCallback? onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          child: Icon(
-            icon,
-            size: 20,
-            color: onTap != null
-                ? AppColors.primaryTextColor
-                : AppColors.secondaryTextColor.withAlpha(100),
+    return TileGroup(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 12, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${targetFrequency == 1 ? 'time' : 'times'} per ${isWeekly ? 'week' : 'month'}',
+                  style: text.titleMediumEmphasized,
+                ),
+              ),
+              IconButton.filledTonal(
+                tooltip: 'Fewer',
+                icon: const Icon(Symbols.remove_rounded),
+                onPressed: targetFrequency > 1
+                    ? () => setState(() => targetFrequency--)
+                    : null,
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48),
+                child: Text(
+                  '$targetFrequency',
+                  textAlign: TextAlign.center,
+                  style: text.headlineSmallEmphasized,
+                ),
+              ),
+              IconButton.filledTonal(
+                tooltip: 'More',
+                icon: const Icon(Symbols.add_rounded),
+                onPressed: targetFrequency < max
+                    ? () => setState(() => targetFrequency++)
+                    : null,
+              ),
+            ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

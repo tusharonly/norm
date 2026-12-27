@@ -1,8 +1,8 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:norm/src/models/reminder_model.dart';
-import 'package:norm/src/theme.dart';
 
+/// A reminder, to be shown in a TileGroup.
 class ReminderCard extends StatelessWidget {
   const ReminderCard({
     super.key,
@@ -15,61 +15,19 @@ class ReminderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+    final theme = Theme.of(context);
+    return ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
+      title: Text(
+        reminder.timeString,
+        style: theme.textTheme.titleLargeEmphasized,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.primaryColor.withAlpha(50),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                LucideIcons.bell,
-                color: AppColors.primaryColor,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    reminder.timeString,
-                    style: TextStyle(
-                      color: AppColors.primaryTextColor,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    reminder.daysString,
-                    style: TextStyle(
-                      color: AppColors.secondaryTextColor,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              icon: Icon(
-                LucideIcons.trash2,
-                color: AppColors.dangerColor,
-                size: 18,
-              ),
-              onPressed: onDelete,
-            ),
-          ],
-        ),
+      subtitle: Text(reminder.daysString),
+      trailing: IconButton(
+        tooltip: 'Remove reminder',
+        icon: Icon(Symbols.delete_rounded, color: theme.colorScheme.error),
+        iconSize: 20,
+        onPressed: onDelete,
       ),
     );
   }

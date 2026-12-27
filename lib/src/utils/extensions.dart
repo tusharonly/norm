@@ -1,10 +1,12 @@
 import 'package:intl/intl.dart';
 
 extension DateTimeExtension on DateTime {
-  String get onlydate => DateFormat('dd-MM-yyyy').format(this);
+  static final _onlydate = DateFormat('dd-MM-yyyy');
+
+  String get onlydate => _onlydate.format(this);
 
   static DateTime? tryParseOnlydate(String? date) =>
-      date == null ? null : DateFormat('dd-MM-yyyy').tryParseStrict(date);
+      date == null ? null : _onlydate.tryParseStrict(date);
 
   /// Midnight, [days] calendar days away.
   ///

@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:norm/src/models/habit_model.dart';
+import 'package:norm/src/motion.dart';
 import 'package:norm/src/providers/habits_provider.dart';
 import 'package:norm/src/theme.dart';
 import 'package:norm/src/utils/extensions.dart';
@@ -73,13 +75,9 @@ class _ActivityCalenderState extends State<ActivityCalender> {
         date.day == _today.day;
   }
 
-  bool _isHabitCompleted(DateTime date, HabitModel habit) {
-    return habit.isCompletedForDate(date);
-  }
-
   void _toggleHabitCompletion(DateTime date) {
-    final habitsProvider = Provider.of<HabitsProvider>(context, listen: false);
-    habitsProvider.toggleHabitDone(
+    HapticFeedback.selectionClick();
+    context.read<HabitsProvider>().toggleHabitDone(
       id: widget.habit.id,
       date: date,
     );
@@ -87,197 +85,138 @@ class _ActivityCalenderState extends State<ActivityCalender> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final calendarDays = _getCalendarDays();
+    final isThisMonth = _isDateInCurrentMonth(_today);
 
-    return Consumer<HabitsProvider>(
-      builder: (context, habitsProvider, child) {
-        final currentHabit =
-            habitsProvider.habits[widget.habit.id] ?? widget.habit;
-
-        return Card(
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(30.0),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(36),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  _currentMonth.year == _today.year
+                      ? DateFormat('MMMM').format(_currentMonth)
+                      : DateFormat('MMMM yyyy').format(_currentMonth),
+                  style: theme.textTheme.titleLargeEmphasized,
+                ),
+              ),
+              if (!isThisMonth)
+                TextButton(
+                  onPressed: _jumpToToday,
+                  child: const Text('Today'),
+                ),
+              IconButton.filledTonal(
+                tooltip: 'Previous month',
+                onPressed: () => _navigateMonth(-1),
+                icon: const Icon(Symbols.chevron_left_rounded),
+              ),
+              IconButton.filledTonal(
+                tooltip: 'Next month',
+                onPressed: isThisMonth ? null : () => _navigateMonth(1),
+                icon: const Icon(Symbols.chevron_right_rounded),
+              ),
+            ],
           ),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            child: Column(
+          const SizedBox(height: 12),
+          ExcludeSemantics(
+            child: Row(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _currentMonth.year == _today.year
-                          ? DateFormat('MMMM').format(_currentMonth)
-                          : DateFormat('MMMM yyyy').format(_currentMonth),
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primaryTextColor,
+                for (final day in calendarDays.take(7))
+                  Expanded(
+                    child: Text(
+                      DateFormat.E().format(day),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      textScaler: TextScaler.noScaling,
+                      style: theme.textTheme.labelMediumEmphasized?.copyWith(
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
-                    Row(
-                      children: [
-                        IconButton(
-                          onPressed: () => _navigateMonth(-1),
-                          icon: Icon(
-                            LucideIcons.chevronLeft,
-                            color: AppColors.primaryTextColor,
-                          ),
-                          style: IconButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: _isDateInCurrentMonth(DateTime.now())
-                              ? null
-                              : () => _navigateMonth(1),
-                          icon: Icon(
-                            LucideIcons.chevronRight,
-                            color: _isDateInCurrentMonth(DateTime.now())
-                                ? AppColors.primaryTextColor.withAlpha(150)
-                                : AppColors.primaryTextColor,
-                          ),
-                          style: IconButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 16),
-
-                Row(
-                  children: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-                      .map(
-                        (day) => Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Text(
-                              day,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: AppColors.secondaryTextColor,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                      .toList(),
-                ),
-
-                const SizedBox(height: 8),
-
-                Column(
-                  spacing: 4,
-                  children: List.generate(
-                    6,
-                    (weekIndex) {
-                      return Row(
-                        spacing: 4,
-                        children: List.generate(7, (dayIndex) {
-                          final dayDate =
-                              calendarDays[weekIndex * 7 + dayIndex];
-                          final isCurrentMonth = _isDateInCurrentMonth(dayDate);
-                          final isToday = _isToday(dayDate);
-                          final isCompleted = _isHabitCompleted(
-                            dayDate,
-                            currentHabit,
-                          );
-                          final isFutureDate = dayDate.isAfter(_today);
-
-                          return Expanded(
-                            child: AnimatedContainer(
-                              duration: Duration(milliseconds: 400),
-                              curve: Curves.easeOut,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: isCompleted && isCurrentMonth
-                                    ? currentHabit.color
-                                    : isToday
-                                    ? Colors.grey.withAlpha(30)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: InkWell(
-                                onTap: isCurrentMonth && !isFutureDate
-                                    ? () => _toggleHabitCompletion(dayDate)
-                                    : null,
-                                splashFactory: NoSplash.splashFactory,
-                                highlightColor: Colors.transparent,
-                                hoverColor: Colors.transparent,
-                                focusColor: Colors.transparent,
-                                child: Center(
-                                  child: Text(
-                                    dayDate.day.toString(),
-                                    style: TextStyle(
-                                      color: isCompleted && isCurrentMonth
-                                          ? (currentHabit.color
-                                                        .computeLuminance() >
-                                                    0.5
-                                                ? Colors
-                                                      .black 
-                                                : Colors
-                                                      .white) 
-                                          : isCurrentMonth
-                                          ? (isFutureDate
-                                                ? AppColors.secondaryTextColor
-                                                      .withAlpha(128)
-                                                : AppColors.primaryTextColor)
-                                          : AppColors.secondaryTextColor
-                                                .withAlpha(77),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }),
-                      );
-                    },
                   ),
-                ),
-
-                const SizedBox(height: 16),
-
-                Row(
-                  children: [
-                    TextButton(
-                      onPressed: _jumpToToday,
-                      style: TextButton.styleFrom(
-                        backgroundColor: Colors.grey.withAlpha(25),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        'Today',
-                        style: TextStyle(
-                          color: AppColors.primaryTextColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ],
             ),
           ),
-        );
-      },
+          const SizedBox(height: 8),
+          for (var week = 0; week < 6; week++)
+            Row(
+              children: [
+                for (final date in calendarDays.skip(week * 7).take(7))
+                  Expanded(child: _buildDay(context, date)),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDay(BuildContext context, DateTime date) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final color = HabitStyle.color(context, widget.habit.color);
+    final isCurrentMonth = _isDateInCurrentMonth(date);
+    final isDone = isCurrentMonth && widget.habit.isCompletedForDate(date);
+    final canToggle = isCurrentMonth && !date.isAfter(_today);
+    final size = isDone ? 42.0 : 36.0;
+
+    return Semantics(
+      label: DateFormat.MMMMEEEEd().format(date),
+      checked: canToggle ? isDone : null,
+      excludeSemantics: true,
+      onTap: canToggle ? () => _toggleHabitCompletion(date) : null,
+      child: InkResponse(
+        radius: 24,
+        onTap: canToggle ? () => _toggleHabitCompletion(date) : null,
+        child: SizedBox(
+          height: 46,
+          child: Center(
+            child: AnimatedContainer(
+              // Changing the month replaces the days instead of toggling them.
+              key: ValueKey(date),
+              duration: Motion.duration(context),
+              curve: Motion.spring,
+              width: size,
+              height: size,
+              alignment: Alignment.center,
+              decoration: ShapeDecoration(
+                color: isDone
+                    ? color
+                    : _isToday(date) && isCurrentMonth
+                    ? colors.surfaceContainerHighest
+                    : color.withValues(alpha: 0),
+                shape: MaterialShapeBorder(
+                  shape: isDone
+                      ? widget.habit.shape.polygon
+                      : MaterialShapes.circle,
+                ),
+              ),
+              child: Text(
+                '${date.day}',
+                textScaler: TextScaler.noScaling,
+                style: theme.textTheme.bodyMediumEmphasized?.copyWith(
+                  color: isDone
+                      ? HabitStyle.onColor(color)
+                      : colors.onSurface.withValues(
+                          alpha: canToggle
+                              ? 1
+                              : isCurrentMonth
+                              ? 0.4
+                              : 0.2,
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

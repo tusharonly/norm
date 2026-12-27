@@ -1,8 +1,9 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:norm/src/models/reminder_model.dart';
-import 'package:norm/src/theme.dart';
 import 'package:norm/src/utils/toast.dart';
+import 'package:norm/src/widgets/connected_buttons.dart';
+import 'package:norm/src/widgets/input_section.dart';
 import 'package:uuid/uuid.dart';
 
 class AddReminderSheet extends StatefulWidget {
@@ -58,7 +59,7 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
     final hourOfPeriod = selectedTime.hourOfPeriod;
     final period = selectedTime.period;
     final minute = selectedTime.minute;
-    
+
     int hour24;
     if (period == DayPeriod.am) {
       hour24 = hourOfPeriod == 12 ? 0 : hourOfPeriod;
@@ -78,127 +79,67 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(20).copyWith(top: 0),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Add Reminder',
-              style: TextStyle(
-                color: AppColors.primaryTextColor,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
+              'Add reminder',
+              style: theme.textTheme.headlineSmallEmphasized,
+            ),
+            const SizedBox(height: 20),
+            Material(
+              color: colors.primaryContainer,
+              borderRadius: BorderRadius.circular(28),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: _selectTime,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          selectedTime.format(context),
+                          style: theme.textTheme.displaySmallEmphasized
+                              ?.copyWith(
+                                color: colors.onPrimaryContainer,
+                              ),
+                        ),
+                      ),
+                      Icon(
+                        Symbols.schedule_rounded,
+                        color: colors.onPrimaryContainer,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 20),
-            Text(
-              'Days',
-              style: TextStyle(
-                color: AppColors.secondaryTextColor,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
+            InputSection(
+              title: 'Days',
+              child: ConnectedButtons(
+                multiSelect: true,
+                options: {
+                  for (final (index, name) in dayNames.indexed) index + 1: name,
+                },
+                selected: selectedDays,
+                onPressed: _toggleDay,
               ),
             ),
-            const SizedBox(height: 8),
-            Row(
-              spacing: 8,
-
-              children: List.generate(7, (index) {
-                final day = index + 1;
-                final isSelected = selectedDays.contains(day);
-                return Expanded(
-                  child: GestureDetector(
-                    onTap: () => _toggleDay(day),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppColors.primaryColor
-                            : AppColors.cardBackgroundColor,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Center(
-                        child: Text(
-                          dayNames[index],
-                          style: TextStyle(
-                            color: isSelected
-                                ? Colors.black
-                                : AppColors.secondaryTextColor,
-                            fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.w500,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-            SizedBox(height: 16),
-            Text(
-              'Time',
-              style: TextStyle(
-                color: AppColors.secondaryTextColor,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
+            const SizedBox(height: 28),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                sizeVariant: ButtonSizeVariant.medium,
               ),
-            ),
-            InkWell(
-              onTap: _selectTime,
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.cardBackgroundColor,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      LucideIcons.clock,
-                      color: AppColors.primaryColor,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      selectedTime.format(context),
-                      style: TextStyle(
-                        color: AppColors.primaryTextColor,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
               onPressed: selectedDays.isEmpty ? null : _saveReminder,
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                backgroundColor: AppColors.primaryColor,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                fixedSize: Size.fromWidth(MediaQuery.of(context).size.width),
-              ),
-              child: const Text(
-                'Save',
-                style: TextStyle(
-                  color: Colors.black,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              child: const Text('Add reminder'),
             ),
           ],
         ),

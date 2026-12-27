@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:norm/src/core/database.dart';
 import 'package:norm/src/models/habit_model.dart';
+import 'package:norm/src/models/habit_shape.dart';
 import 'package:norm/src/providers/habits_provider.dart';
 import 'package:norm/src/services/widget_service.dart';
 import 'package:norm/src/theme.dart';
@@ -124,23 +125,63 @@ void main() {
     ]);
   });
 
+  test('widget data has what the widget draws', () {
+    final data = WidgetService.widgetData([
+      habit('a')
+          .copyWith(color: AppColors.seedColor, shape: HabitShape.heart)
+          .withCompletion(today, completed: true)
+          .withCompletion(yesterday, completed: true),
+    ], DateTime.now());
+
+    final saved = json.decode(data)['habits'][0] as Map;
+    expect(saved['color'], AppColors.seedColor.toARGB32());
+    expect(saved['colorOnLight'], isNot(saved['color']));
+    expect(saved['shape'], 'heart');
+    expect(saved['streak'], 2);
+    expect(saved['streakEnd'], today.addDays(2).onlydate);
+  });
+
+  test('the widget has a drawable for every shape', () {
+    for (final shape in HabitShape.values) {
+      final name = 'habit_shape_${shape.name}';
+      expect(
+        File('android/app/src/main/res/drawable/$name.xml').existsSync(),
+        isTrue,
+      );
+      expect(
+        File(
+          'android/app/src/main/kotlin/com/tusharghige/norm/WidgetHabit.kt',
+        ).readAsStringSync(),
+        shape == HabitShape.cookie
+            ? contains('R.drawable.$name')
+            : contains('"${shape.name}" -> R.drawable.$name'),
+      );
+    }
+  });
+
   testWidgets('a saved colour is shown as selected', (tester) async {
-    for (final color in AppColors.habitColors) {
+    // The last one was offered up to 0.4.0.
+    final removed = HSLColor.fromAHSL(1.0, 90.0, 0.7, 0.6).toColor();
+    for (final color in [
+      for (final option in AppColors.habitColors) option.color,
+      removed,
+    ]) {
       final saved = HabitModel.fromJson(
         habit('a').copyWith(color: color).toJson(),
       );
       await tester.pumpWidget(
         MaterialApp(
-          home: ColorPickerRow(
-            onColorSelected: (_) {},
-            selectedColor: saved.color,
+          home: Material(
+            child: ColorPickerRow(
+              key: ValueKey(color),
+              onColorSelected: (_) {},
+              selectedColor: saved.color,
+              shape: saved.shape,
+            ),
           ),
         ),
       );
-      final dots = tester
-          .widgetList<Container>(find.byType(Container))
-          .where((c) => (c.decoration as BoxDecoration?)?.color == Colors.white);
-      expect(dots, hasLength(1), reason: '$color');
+      expect(find.byType(Icon), findsOne, reason: '$color');
     }
   });
 }

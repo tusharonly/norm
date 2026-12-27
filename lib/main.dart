@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:norm/src/app.dart';
 import 'package:norm/src/core/database.dart';
 import 'package:norm/src/providers/habits_provider.dart';
+import 'package:norm/src/providers/settings_provider.dart';
 import 'package:norm/src/services/notification_service.dart';
 import 'package:norm/src/services/widget_service.dart';
 import 'package:norm/src/utils/extensions.dart';
@@ -19,6 +20,7 @@ Future<void> main() async {
 
   await AppDatabase.init();
   final provider = HabitsProvider(await AppDatabase.getHabits());
+  final settingsProvider = await SettingsProvider.load();
 
   await NotificationService().initialize();
 
@@ -34,8 +36,11 @@ Future<void> main() async {
   WidgetService.updateWidget(provider.habits);
 
   runApp(
-    ChangeNotifierProvider.value(
-      value: provider,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: provider),
+        ChangeNotifierProvider.value(value: settingsProvider),
+      ],
       child: NormApp(),
     ),
   );

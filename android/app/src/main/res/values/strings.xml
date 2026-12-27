@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Norm</string>
-    <string name="widget_description">View your habits and track progress</string>
+    <string name="widget_description">Tick off the habits you pick, right from your home screen</string>
+    <string name="widget_edit">Pick habits</string>
+    <string name="widget_not_synced">Open Norm to get started</string>
+    <string name="widget_no_habits">No habits yet.\nTap to add one in Norm.</string>
+    <string name="widget_none_picked">No habits picked.\nTap to pick some.</string>
+    <string name="configure_title">Pick habits</string>
+    <string name="configure_subtitle">They\'ll be on this widget.</string>
+    <string name="configure_no_habits">Add a habit in Norm first, then come back to pick it.</string>
+    <string name="configure_open_app">Open Norm</string>
+    <string name="configure_done">Done</string>
+    <string name="configure_close">Close</string>
 </resources>

@@ -1,104 +1,90 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:norm/src/theme.dart';
 
 class Toast {
   static void success(BuildContext context, String message) {
+    final colors = Theme.of(context).colorScheme;
     _showToast(
       context,
       message: message,
-      backgroundColor: AppColors.successColor,
-      icon: Icons.check_circle,
+      color: colors.primaryContainer,
+      onColor: colors.onPrimaryContainer,
+      leading: Icon(
+        Symbols.check_circle_rounded,
+        fill: 1,
+        color: colors.onPrimaryContainer,
+      ),
     );
   }
 
   static void error(BuildContext context, String message) {
+    final colors = Theme.of(context).colorScheme;
     _showToast(
       context,
       message: message,
-      backgroundColor: AppColors.dangerColor,
-      icon: Icons.error,
-    );
-  }
-
-  static void info(BuildContext context, String message) {
-    _showToast(
-      context,
-      message: message,
-      backgroundColor: Colors.blue,
-      icon: Icons.info,
+      color: colors.errorContainer,
+      onColor: colors.onErrorContainer,
+      leading: Icon(
+        Symbols.error_rounded,
+        fill: 1,
+        color: colors.onErrorContainer,
+      ),
     );
   }
 
   static void warning(BuildContext context, String message) {
+    final colors = Theme.of(context).colorScheme;
     _showToast(
       context,
       message: message,
-      backgroundColor: Colors.orange,
-      icon: Icons.warning,
+      color: colors.tertiaryContainer,
+      onColor: colors.onTertiaryContainer,
+      leading: Icon(
+        Symbols.warning_rounded,
+        fill: 1,
+        color: colors.onTertiaryContainer,
+      ),
     );
   }
 
   static void loading(BuildContext context, String message) {
+    final colors = Theme.of(context).colorScheme;
     _showToast(
       context,
       message: message,
-      backgroundColor: AppColors.cardBackgroundColor,
-      icon: null,
+      color: colors.surfaceContainerHighest,
+      onColor: colors.onSurface,
+      leading: const LoadingIndicator(),
       duration: const Duration(seconds: 1),
-      showLoading: true,
     );
   }
 
   static void _showToast(
     BuildContext context, {
     required String message,
-    required Color backgroundColor,
-    IconData? icon,
+    required Color color,
+    required Color onColor,
+    required Widget leading,
     Duration duration = const Duration(seconds: 3),
-    bool showLoading = false,
   }) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
+          spacing: 12,
           children: [
-            if (showLoading)
-              SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    AppColors.primaryTextColor,
-                  ),
-                ),
-              )
-            else if (icon != null)
-              Icon(
-                icon,
-                color: Colors.white,
-                size: 20,
-              ),
-            if (icon != null || showLoading) const SizedBox(width: 12),
+            SizedBox.square(dimension: 24, child: leading),
             Expanded(
               child: Text(
                 message,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLargeEmphasized?.copyWith(color: onColor),
               ),
             ),
           ],
         ),
-        backgroundColor: backgroundColor,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        margin: const EdgeInsets.all(16),
+        backgroundColor: color,
         duration: duration,
-        elevation: 6,
       ),
     );
   }

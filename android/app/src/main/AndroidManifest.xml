@@ -60,6 +60,18 @@
                 android:resource="@xml/habit_widget_info" />
         </receiver>
 
+        <!-- Picks the habits of a home widget, when adding or editing it -->
+        <activity
+            android:name=".HabitWidgetConfigureActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/ConfigureTheme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- Redraws the home widget when the day changes -->
         <receiver
             android:name="es.antonborri.home_widget.HomeWidgetScheduledUpdateReceiver"

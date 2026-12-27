@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:norm/src/models/habit_shape.dart';
 import 'package:norm/src/models/reminder_model.dart';
 import 'package:norm/src/utils/extensions.dart';
 
@@ -12,6 +13,7 @@ class HabitModel {
   final String name;
   final String description;
   final Color color;
+  final HabitShape shape;
   final int order;
   final int numberOfCompletionsPerDay;
   final Map<String, CompletionModel> completions;
@@ -24,6 +26,7 @@ class HabitModel {
     required this.name,
     this.description = '',
     required this.color,
+    this.shape = HabitShape.cookie,
     required this.order,
     this.numberOfCompletionsPerDay = 1,
     this.completions = const {},
@@ -61,14 +64,44 @@ class HabitModel {
         numberOfCompletionsPerDay;
   }
 
-  int get currentStreak {
-    final sortedDates = completions.keys.toList()
-      ..sort((a, b) => b.compareTo(a)); 
+  /// How often the habit was done in the day, week or month that [date] is in,
+  /// up to that date.
+  int completionsInPeriodOf(DateTime date) {
+    final day = date.addDays(0);
+    final start = switch (interval) {
+      HabitInterval.daily => day,
+      HabitInterval.weekly => day.addDays(1 - day.weekday),
+      HabitInterval.monthly => day.addDays(1 - day.day),
+    };
+    return _countCompletionsInPeriod(start, day);
+  }
 
-    if (sortedDates.isEmpty) return 0;
+  int get currentStreak => streakOn(DateTime.now());
+
+  /// The day the streak of [date] ends if the habit isn't done again.
+  DateTime streakEndAfter(DateTime date) {
+    final day = date.addDays(0);
+    final start = switch (interval) {
+      HabitInterval.daily => day,
+      HabitInterval.weekly => day.addDays(1 - day.weekday),
+      HabitInterval.monthly => day.addDays(1 - day.day),
+    };
+    DateTime after(int periods) => switch (interval) {
+      HabitInterval.daily => start.addDays(periods),
+      HabitInterval.weekly => start.addDays(7 * periods),
+      HabitInterval.monthly => DateTime(start.year, start.month + periods),
+    };
+    final target = interval == HabitInterval.daily ? 1 : targetFrequency;
+    final isMet =
+        _countCompletionsInPeriod(start, after(1).addDays(-1)) >= target;
+    return after(isMet ? 2 : 1);
+  }
+
+  int streakOn(DateTime date) {
+    if (completions.isEmpty) return 0;
 
     int streak = 0;
-    final now = DateTime.now().addDays(0);
+    final now = date.addDays(0);
 
     if (interval == HabitInterval.daily) {
       bool todayCompleted = isCompletedForDate(now);
@@ -97,7 +130,6 @@ class HabitModel {
       );
 
       DateTime checkWeekStart = currentWeekStart;
-
 
       if (currentWeekCount >= targetFrequency) {
         streak++;
@@ -167,7 +199,7 @@ class HabitModel {
     final dateFormat = DateFormat('dd-MM-yyyy');
     final sortedDates =
         completions.keys.map((e) => dateFormat.parse(e)).toList()
-          ..sort((a, b) => a.compareTo(b)); 
+          ..sort((a, b) => a.compareTo(b));
 
     int maxStreak = 0;
     int currentStreak = 0;
@@ -260,6 +292,7 @@ class HabitModel {
       'name': name,
       'description': description,
       'color': color.toARGB32(),
+      'shape': shape.name,
       'order': order,
       'numberOfCompletionsPerDay': numberOfCompletionsPerDay,
       'completions': completions.map(
@@ -277,6 +310,8 @@ class HabitModel {
       name: map['name'] as String,
       description: map['description'] ?? '',
       color: Color(map['color'] as int),
+      // Not saved before 0.5.0.
+      shape: HabitShape.values.asNameMap()[map['shape']] ?? HabitShape.cookie,
       order: map['order'] as int,
       numberOfCompletionsPerDay: map['numberOfCompletionsPerDay'] as int,
       completions: Map<String, CompletionModel>.from(
@@ -305,6 +340,7 @@ class HabitModel {
     String? name,
     String? description,
     Color? color,
+    HabitShape? shape,
     int? order,
     List<String>? history,
     int? numberOfCompletionsPerDay,
@@ -318,6 +354,7 @@ class HabitModel {
       name: name ?? this.name,
       description: description ?? this.description,
       color: color ?? this.color,
+      shape: shape ?? this.shape,
       order: order ?? this.order,
       numberOfCompletionsPerDay:
           numberOfCompletionsPerDay ?? this.numberOfCompletionsPerDay,

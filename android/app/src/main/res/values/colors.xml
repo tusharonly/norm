@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colours of AppTheme in theme.dart, for the home screen widget. -->
+<resources>
+    <color name="surface">#F5FAFD</color>
+    <color name="surface_container">#EAEEF2</color>
+    <color name="on_surface">#171C1F</color>
+    <color name="on_surface_variant">#40484C</color>
+    <color name="primary">#08677F</color>
+    <color name="on_primary">#FFFFFF</color>
+</resources>

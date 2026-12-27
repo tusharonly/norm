@@ -1,75 +1,54 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:norm/src/models/habit_shape.dart';
 import 'package:norm/src/theme.dart';
+import 'package:norm/src/widgets/picker_grid.dart';
 
+/// Picks a habit's colour.
 class ColorPickerRow extends StatefulWidget {
   const ColorPickerRow({
     super.key,
     required this.onColorSelected,
     required this.selectedColor,
+    required this.shape,
   });
 
   final ValueChanged<Color> onColorSelected;
   final Color selectedColor;
+
+  /// The habit's shape, for the selected colour.
+  final HabitShape shape;
 
   @override
   State<ColorPickerRow> createState() => _ColorPickerRowState();
 }
 
 class _ColorPickerRowState extends State<ColorPickerRow> {
+  late final _options = {
+    for (final option in AppColors.habitColors) option.color: option.name,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    // Lets habits keep a colour that is no longer offered.
+    _options.putIfAbsent(widget.selectedColor, () => 'Current color');
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0),
-      child: Column(
-        spacing: 16,
-        children: List.generate(
-          2,
-          (index) {
-            return Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (var color
-                    in index == 0
-                        ? AppColors.habitColors.sublist(0, 6)
-                        : AppColors.habitColors.sublist(6))
-                  GestureDetector(
-                    onTap: () {
-                      widget.onColorSelected(color);
-                    },
-                    child: Container(
-                      width: 35,
-                      height: 35,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
-                      ),
-                      child: widget.selectedColor == color
-                          ? Center(
-                              child: Container(
-                                width: 15,
-                                height: 15,
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withAlpha(
-                                        60,
-                                      ),
-                                      blurRadius: 10,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
-                          : null,
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
+    return PickerGrid(
+      children: [
+        for (final MapEntry(key: color, value: name) in _options.entries)
+          PickerSwatch(
+            label: name,
+            color: HabitStyle.color(context, color),
+            shape: color == widget.selectedColor
+                ? widget.shape.polygon
+                : MaterialShapes.circle,
+            isSelected: color == widget.selectedColor,
+            onTap: () => widget.onColorSelected(color),
+          ),
+      ],
     );
   }
 }

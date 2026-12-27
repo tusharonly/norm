@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:norm/src/models/habit_model.dart';
+import 'package:norm/src/theme.dart';
 import 'package:norm/src/utils/extensions.dart';
 
 class WidgetService {
@@ -29,7 +30,7 @@ class WidgetService {
     }
   }
 
-  /// JSON read by HabitWidget.kt, with the dates completed in the last 7 days.
+  /// JSON read by WidgetHabit.kt, with the dates completed in the last 7 days.
   @visibleForTesting
   static String widgetData(Iterable<HabitModel> habits, DateTime today) {
     return json.encode({
@@ -39,6 +40,10 @@ class WidgetService {
             'id': habit.id,
             'name': habit.name,
             'color': habit.color.toARGB32(),
+            'colorOnLight': HabitStyle.onLightTheme(habit.color).toARGB32(),
+            'shape': habit.shape.name,
+            'streak': habit.streakOn(today),
+            'streakEnd': habit.streakEndAfter(today).onlydate,
             'completedDates': [
               for (var day = -6; day <= 0; day++)
                 if (habit.isCompletedForDate(today.addDays(day)))

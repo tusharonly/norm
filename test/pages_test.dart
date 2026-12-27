@@ -1,0 +1,207 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:norm/src/models/habit_model.dart';
+import 'package:norm/src/models/habit_shape.dart';
+import 'package:norm/src/app.dart';
+import 'package:norm/src/core/database.dart';
+import 'package:norm/src/models/reminder_model.dart';
+import 'package:norm/src/pages/create_or_edit_habit_page.dart';
+import 'package:norm/src/pages/habit_details_page.dart';
+import 'package:norm/src/pages/home_page.dart';
+import 'package:norm/src/pages/settings_page.dart';
+import 'package:norm/src/providers/habits_provider.dart';
+import 'package:norm/src/providers/settings_provider.dart';
+import 'package:norm/src/router.dart';
+import 'package:norm/src/theme.dart';
+import 'package:norm/src/utils/extensions.dart';
+import 'package:norm/src/widgets/add_button.dart';
+import 'package:norm/src/widgets/add_reminder_sheet.dart';
+import 'package:norm/src/widgets/day_marker.dart';
+import 'package:provider/provider.dart';
+
+void main() {
+  late Directory directory;
+  late SettingsProvider settings;
+
+  setUpAll(() async {
+    directory = await Directory.systemTemp.createTemp('norm_pages_test');
+    await AppDatabase.init(directory);
+    settings = await SettingsProvider.load();
+    final font = FontLoader('Figtree')
+      ..addFont(rootBundle.load('fonts/Figtree-Regular.ttf'));
+    await font.load();
+  });
+
+  tearDownAll(() => directory.delete(recursive: true));
+
+  final today = DateTime.now();
+  var habit = HabitModel(
+    id: 'a',
+    name: 'Practise the piano before breakfast',
+    description: 'Scales first',
+    color: AppColors.habitColors[2].color,
+    order: 0,
+    interval: HabitInterval.weekly,
+    targetFrequency: 3,
+    reminders: [
+      ReminderModel(id: 'r', hour: 7, minute: 30, selectedDays: [1, 3, 5]),
+    ],
+  );
+  for (var day = 0; day < 40; day++) {
+    habit = habit.withCompletion(today.addDays(-day), completed: true);
+  }
+
+  final pages = <String, Widget?>{
+    'home': null,
+    'details': HabitDetailsPage(habit: habit),
+    'create': const CreateOrEditHabitPage(),
+    'edit': CreateOrEditHabitPage(habit: habit),
+    'settings': const SettingsPage(),
+    'reminder sheet': const Material(child: AddReminderSheet()),
+  };
+
+  Future<void> pumpApp(WidgetTester tester, List<HabitModel> habits) =>
+      tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(
+              create: (_) => HabitsProvider({for (final h in habits) h.id: h}),
+            ),
+            ChangeNotifierProvider.value(value: settings),
+          ],
+          child: const NormApp(),
+        ),
+      );
+
+  for (final brightness in Brightness.values) {
+    for (final textScale in [1.0, 2.0]) {
+      for (final MapEntry(key: name, value: page) in pages.entries) {
+        testWidgets('$name fits a small ${brightness.name} screen at '
+            '${textScale}x text', (tester) async {
+          tester.view.physicalSize = const Size(320, 640);
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.platformBrightnessTestValue = brightness;
+          tester.platformDispatcher.textScaleFactorTestValue = textScale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearAllTestValues);
+
+          await pumpApp(tester, [habit]);
+          if (page != null) AppRouter.push(page);
+          await tester.pumpAndSettle();
+
+          // Lay out everything further down the page as well.
+          if (find.byType(Scrollable).evaluate().isNotEmpty) {
+            await tester.drag(
+              find.byType(Scrollable).first,
+              const Offset(0, -2000),
+            );
+            await tester.pumpAndSettle();
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
+
+  for (final view in HomeView.values) {
+    for (final textScale in [1.0, 2.0]) {
+      testWidgets('the ${view.name} view fits a small screen at ${textScale}x '
+          'text and ticks off today', (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        await tester.runAsync(() => settings.setHomeView(view));
+        addTearDown(
+          () => tester.runAsync(() => settings.setHomeView(HomeView.week)),
+        );
+
+        await pumpApp(tester, [habit]);
+        await tester.pumpAndSettle();
+        final provider = tester
+            .element(find.byType(HomePage))
+            .read<HabitsProvider>();
+        expect(provider.habits['a']!.isCompletedForDate(today), isTrue);
+
+        await tester.tap(find.byType(DayMarker).last);
+        await tester.pumpAndSettle();
+        expect(provider.habits['a']!.isCompletedForDate(today), isFalse);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('the add button changes shape while pressed', (tester) async {
+    await pumpApp(tester, []);
+    ShapeBorder? shape() => tester
+        .widget<Material>(
+          find.descendant(
+            of: find.byType(AddButton),
+            matching: find.byType(Material),
+          ),
+        )
+        .shape;
+    final circle = MaterialShapeBorder(shape: MaterialShapes.circle);
+    expect(shape(), circle);
+
+    final press = await tester.startGesture(
+      tester.getCenter(find.byType(AddButton)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 460));
+    expect(shape(), MaterialShapeBorder(shape: MaterialShapes.cookie9Sided));
+
+    // Moving away releases the button without pressing it.
+    await press.moveBy(const Offset(-200, -200));
+    await press.up();
+    await tester.pump(const Duration(milliseconds: 210));
+    await tester.pumpAndSettle();
+    expect(shape(), circle);
+
+    await tester.tap(find.byType(AddButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(CreateOrEditHabitPage), findsOne);
+  });
+
+  testWidgets('a new habit is blue and gets the picked shape', (tester) async {
+    await pumpApp(tester, []);
+    final provider = tester
+        .element(find.byType(HomePage))
+        .read<HabitsProvider>();
+    await tester.tap(find.byType(AddButton));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Run');
+    final heart = find.bySemanticsLabel('Heart');
+    await tester.scrollUntilVisible(
+      heart,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(heart);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Create habit'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+
+    final created = provider.habits.values.single;
+    expect(created.color, AppColors.seedColor);
+    expect(created.shape, HabitShape.heart);
+  });
+
+  testWidgets('home without habits invites to add one', (tester) async {
+    await pumpApp(tester, []);
+    expect(find.text('Start with one habit'), findsOne);
+  });
+}

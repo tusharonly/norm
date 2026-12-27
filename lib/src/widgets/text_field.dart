@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:norm/src/theme.dart';
 
 class AppTextField extends StatelessWidget {
   const AppTextField({
@@ -17,33 +16,26 @@ class AppTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(60),
-      borderSide: BorderSide.none,
+    final theme = Theme.of(context);
+    OutlineInputBorder border(BorderSide side) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(20),
+      borderSide: side,
     );
 
     return TextField(
       onChanged: onChanged,
       controller: controller,
+      style: theme.textTheme.bodyLarge,
       decoration: InputDecoration(
-        hint: hint != null
-            ? Text(
-                hint!,
-                style: TextStyle(
-                  color: AppColors.secondaryTextColor,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                ),
-              )
-            : null,
-        border: inputBorder,
-        errorBorder: inputBorder,
-        focusedBorder: inputBorder,
-        enabledBorder: inputBorder,
-        disabledBorder: inputBorder,
-        focusedErrorBorder: inputBorder,
+        hintText: hint,
+        contentPadding: const EdgeInsets.all(20),
+        border: border(BorderSide.none),
+        enabledBorder: border(BorderSide.none),
+        focusedBorder: border(
+          BorderSide(color: theme.colorScheme.primary, width: 2),
+        ),
         filled: true,
-        fillColor: AppColors.cardBackgroundColor,
+        fillColor: theme.colorScheme.surfaceContainer,
       ),
       textCapitalization: textCapitalization ?? TextCapitalization.sentences,
     );

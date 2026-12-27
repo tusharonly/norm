@@ -1,43 +1,70 @@
 package com.tusharghige.norm
 
 import android.content.Context
-import android.util.Log
+import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.provideContent
-import androidx.glance.background
-import androidx.glance.state.GlanceStateDefinition
-import androidx.glance.currentState
-import es.antonborri.home_widget.HomeWidgetGlanceState
-import es.antonborri.home_widget.HomeWidgetGlanceStateDefinition
-import androidx.glance.layout.*
-import androidx.glance.appwidget.lazy.LazyColumn
-import androidx.glance.appwidget.lazy.items
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import androidx.glance.text.FontWeight
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.action.clickable
-import androidx.glance.action.actionStartActivity
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.appWidgetBackground
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.itemsIndexed
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
+import androidx.glance.background
+import androidx.glance.color.ColorProvider
+import androidx.glance.currentState
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
+import androidx.glance.state.GlanceStateDefinition
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
+import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import android.net.Uri
 import es.antonborri.home_widget.HomeWidgetBackgroundIntent
-import org.json.JSONObject
-import java.time.Instant
+import es.antonborri.home_widget.HomeWidgetGlanceState
+import es.antonborri.home_widget.HomeWidgetGlanceStateDefinition
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.floor
 import java.time.format.TextStyle as DayNameStyle
 
+/** The last days of the habits picked for it, which can be ticked off. */
 class HabitWidget : GlanceAppWidget() {
 
     // CRITICAL: Required for home_widget to update the widget
@@ -45,229 +72,288 @@ class HabitWidget : GlanceAppWidget() {
     override val stateDefinition: GlanceStateDefinition<*>
         get() = HomeWidgetGlanceStateDefinition()
 
+    override val sizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         provideContent {
-            WidgetContent(currentState())
-        }
-    }
-
-    @Composable
-    private fun WidgetContent(currentState: HomeWidgetGlanceState) {
-        val habits = loadHabits(currentState)
-        val today = LocalDate.now()
-        val days = (6L downTo 0L).map { today.minusDays(it) }
-
-        Column(
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .background(ColorProvider(androidx.compose.ui.graphics.Color.Black))
-                .cornerRadius(16.dp)
-                .padding(16.dp)
-                .clickable(actionStartActivity<MainActivity>())
-        ) {
-            if (habits == null) {
-                EmptyState("No data yet\nOpen app to sync")
-            } else if (habits.isEmpty()) {
-                EmptyState("No habits yet\nTap to open app")
-            } else {
-                // Day labels row
-                Row(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp)
-                ) {
-                    // Empty space for habit names (fixed width to match habit names below)
-                    Spacer(modifier = GlanceModifier.width(90.dp))
-
-                    // Small spacer to match habit row
-                    Spacer(modifier = GlanceModifier.width(8.dp))
-
-                    // Day labels (takes remaining space)
-                    Row(
-                        modifier = GlanceModifier.defaultWeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        for (day in days) {
-                            Box(
-                                modifier = GlanceModifier.defaultWeight(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = day.dayOfWeek.getDisplayName(DayNameStyle.NARROW, Locale.ENGLISH),
-                                    style = TextStyle(
-                                        color = ColorProvider(
-                                            if (day == today) 
-                                                androidx.compose.ui.graphics.Color(0xFFa7e3fb) 
-                                            else 
-                                                androidx.compose.ui.graphics.Color(0x66808080)
-                                        ),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Habits list (scrollable - no limit, all habits shown)
-                LazyColumn(
-                    modifier = GlanceModifier.fillMaxWidth().defaultWeight()
-                ) {
-                    items(habits) { habit ->
-                        HabitRow(habit, days)
-                    }
-                }
-            }
-        }
-    }
-
-    @Composable
-    private fun HabitRow(habit: WidgetHabit, days: List<LocalDate>) {
-        Row(
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Habit name (fixed width ~30% of typical widget)
-            Box(
-                modifier = GlanceModifier.width(90.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Text(
-                    text = habit.name,
-                    style = TextStyle(
-                        color = ColorProvider(androidx.compose.ui.graphics.Color.White),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    ),
-                    maxLines = 1
-                )
-            }
-            
-            // Small spacer
-            Spacer(modifier = GlanceModifier.width(8.dp))
-            
-            // Completion indicators (takes remaining space, ~70%)
-            Row(
-                modifier = GlanceModifier.defaultWeight(),
-                horizontalAlignment = Alignment.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                for (day in days) {
-                    Box(
-                        modifier = GlanceModifier
-                            .defaultWeight()
-                            .padding(vertical = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        // Fixed size container for consistent click area with rounded ripple
-                        Box(
-                            modifier = GlanceModifier
-                                .fillMaxWidth()
-                                .height(24.dp)
-                                .cornerRadius(12.dp) // Rounded click ripple
-                                .clickable(
-                                    onClick = actionRunCallback<ToggleHabitAction>(
-                                        parameters = actionParametersOf(
-                                            HABIT_ID to habit.id,
-                                            DATE to day.format(DATE_FORMAT)
-                                        )
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CompletionIndicator(
-                                isCompleted = day in habit.completedDates,
-                                color = androidx.compose.ui.graphics.Color(habit.color)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    @Composable
-    private fun CompletionIndicator(isCompleted: Boolean, color: androidx.compose.ui.graphics.Color) {
-        val size = if (isCompleted) 18.dp else 8.dp
-        val radius = if (isCompleted) 4.dp else 10.dp
-        val alpha = if (isCompleted) 1f else 0.4f
-        
-        Box(
-            modifier = GlanceModifier
-                .size(size)
-                .background(ColorProvider(color.copy(alpha = alpha)))
-                .cornerRadius(radius),
-            content = {}
-        )
-    }
-
-    @Composable
-    private fun EmptyState(message: String) {
-        Box(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .padding(top = 24.dp),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Text(
-                text = message,
-                style = TextStyle(
-                    color = ColorProvider(androidx.compose.ui.graphics.Color(0xFF808080)),
-                    fontSize = 13.sp
-                )
+            WidgetContent(
+                WidgetStore(currentState<HomeWidgetGlanceState>().preferences),
+                appWidgetId,
             )
         }
     }
 
-    /** Reads what WidgetService.dart saved, or null if there is nothing yet. */
-    private fun loadHabits(currentState: HomeWidgetGlanceState): List<WidgetHabit>? {
-        val json = currentState.preferences.getString("habits_data", null) ?: return null
-        return try {
-            val data = JSONObject(json)
-            val habits = data.getJSONArray("habits")
-            List(habits.length()) { index ->
-                val habit = habits.getJSONObject(index)
-                WidgetHabit(
-                    id = habit.getString("id"),
-                    name = habit.getString("name"),
-                    color = habit.getInt("color"),
-                    completedDates = completedDates(habit, data),
-                )
+    @Composable
+    private fun WidgetContent(store: WidgetStore, appWidgetId: Int) {
+        val context = LocalContext.current
+        val openApp = actionStartActivity<MainActivity>()
+        val pickHabits =
+            actionStartActivity(HabitWidgetConfigureActivity.intent(context, appWidgetId))
+
+        val all = store.habits()
+        val picked = store.picked(appWidgetId)
+        val habits = all?.filter { picked == null || it.id in picked }
+
+        Box(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .appWidgetBackground()
+                .background(ImageProvider(R.drawable.widget_background))
+                .cornerRadius(28.dp)
+                .padding(PADDING)
+                .clickable(openApp),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                all == null -> Message(R.string.widget_not_synced, openApp)
+                all.isEmpty() -> Message(R.string.widget_no_habits, openApp)
+                habits.isNullOrEmpty() -> Message(R.string.widget_none_picked, pickHabits)
+                else -> HabitGrid(habits, pickHabits)
             }
-        } catch (e: Exception) {
-            Log.e("HabitWidget", "Error loading widget data", e)
-            null
         }
     }
 
-    private fun completedDates(habit: JSONObject, data: JSONObject): Set<LocalDate> {
-        habit.optJSONArray("completedDates")?.let { dates ->
-            return List(dates.length()) { LocalDate.parse(dates.getString(it), DATE_FORMAT) }.toSet()
+    @Composable
+    private fun HabitGrid(habits: List<WidgetHabit>, pickHabits: Action) {
+        val today = LocalDate.now()
+        // As many days as fit next to the names, up to a week.
+        val gridWidth = LocalSize.current.width - PADDING * 2 - ROW_START - ROW_END
+        val daysWidth = gridWidth - (gridWidth * 0.42f).coerceIn(56.dp, 104.dp)
+        val dayCount = (daysWidth / MIN_DAY_WIDTH).toInt().coerceIn(1, 7)
+        val dayWidth = minOf(daysWidth / dayCount, 34.dp)
+        val nameWidth = gridWidth - dayWidth * dayCount
+        val days = (dayCount - 1L downTo 0L).map { today.minusDays(it) }
+        val rowHeight = rowHeight(habits.size)
+
+        Column(modifier = GlanceModifier.fillMaxSize()) {
+            Row(
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .padding(start = ROW_START, end = ROW_END, bottom = HEADER_GAP),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = GlanceModifier.width(nameWidth)) {
+                    Box(
+                        modifier = GlanceModifier
+                            .size(HEADER_HEIGHT)
+                            .cornerRadius(16.dp)
+                            .clickable(pickHabits),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Image(
+                            provider = ImageProvider(R.drawable.ic_edit),
+                            contentDescription =
+                                LocalContext.current.getString(R.string.widget_edit),
+                            modifier = GlanceModifier.size(16.dp),
+                            colorFilter = ColorFilter.tint(themed(R.color.on_surface_variant)),
+                        )
+                    }
+                }
+                for (day in days) DayName(day, day == today, dayWidth)
+            }
+            LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                itemsIndexed(habits) { index, habit ->
+                    // The gap is part of the item, as lists can't have one.
+                    val gap = if (index == habits.lastIndex) 0.dp else ROW_GAP
+                    Box(modifier = GlanceModifier.fillMaxWidth().padding(bottom = gap)) {
+                        HabitRow(
+                            habit,
+                            days,
+                            nameWidth,
+                            dayWidth,
+                            rowHeight,
+                            tile(index, habits.size),
+                        )
+                    }
+                }
+            }
         }
-        // Up to 0.3.1 the app saved 7 flags ending on the day it wrote them. They
-        // stay in place after an update until the app is opened.
-        val savedOn = Instant.ofEpochMilli(data.getLong("timestamp"))
-            .atZone(ZoneId.systemDefault()).toLocalDate()
-        val completions = habit.getJSONArray("completions")
-        return (0 until completions.length())
-            .filter { completions.getBoolean(it) }
-            .map { savedOn.minusDays(6L - it) }
-            .toSet()
+    }
+
+    /** Stretches the rows that fit, so they end where the widget does. */
+    @Composable
+    private fun rowHeight(habitCount: Int): Dp {
+        val height = LocalSize.current.height - PADDING * 2 - HEADER_HEIGHT - HEADER_GAP
+        val fitting = ((height + ROW_GAP) / (MIN_ROW_HEIGHT + ROW_GAP)).toInt()
+        val count = fitting.coerceIn(1, habitCount)
+        // In whole pixels, as rounding up would make the list scroll.
+        val density = LocalContext.current.resources.displayMetrics.density
+        val gaps = ceil(ROW_GAP.value * density) * (count - 1)
+        val pixels = floor((height.value * density - gaps) / count)
+        return (pixels / density).dp.coerceAtLeast(MIN_ROW_HEIGHT)
+    }
+
+    @Composable
+    private fun DayName(day: LocalDate, isToday: Boolean, width: Dp) {
+        Box(
+            modifier = GlanceModifier.width(width).height(HEADER_HEIGHT),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isToday) {
+                Image(
+                    provider = ImageProvider(R.drawable.habit_shape_circle),
+                    contentDescription = null,
+                    modifier = GlanceModifier.size(26.dp),
+                    colorFilter = ColorFilter.tint(themed(R.color.primary)),
+                )
+            }
+            Text(
+                text = day.dayOfWeek.getDisplayName(DayNameStyle.NARROW, Locale.ENGLISH),
+                style = TextStyle(
+                    color = themed(if (isToday) R.color.on_primary else R.color.on_surface_variant),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+            )
+        }
+    }
+
+    @Composable
+    private fun HabitRow(
+        habit: WidgetHabit,
+        days: List<LocalDate>,
+        nameWidth: Dp,
+        dayWidth: Dp,
+        height: Dp,
+        tile: Int,
+    ) {
+        Row(
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .height(height)
+                .background(ImageProvider(tile))
+                .padding(start = ROW_START, end = ROW_END),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = GlanceModifier.width(nameWidth).padding(end = 4.dp)) {
+                Text(
+                    text = habit.name,
+                    style = TextStyle(
+                        color = themed(R.color.on_surface),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    maxLines = 1,
+                )
+                Streak(habit, days.last())
+            }
+            for (day in days) DayMark(habit, day, dayWidth, height)
+        }
+    }
+
+    @Composable
+    private fun Streak(habit: WidgetHabit, today: LocalDate) {
+        val streak = habit.streakOn(today)
+        if (streak == 0) return
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_fire),
+                contentDescription = null,
+                modifier = GlanceModifier.size(13.dp),
+                colorFilter = ColorFilter.tint(habit.colorProvider()),
+            )
+            Spacer(modifier = GlanceModifier.width(3.dp))
+            Text(
+                text = "$streak",
+                style = TextStyle(
+                    color = themed(R.color.on_surface_variant),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+            )
+        }
+    }
+
+    /** Like DayMarker in the app: a dot, or the habit's shape once it is done. */
+    @Composable
+    private fun DayMark(habit: WidgetHabit, day: LocalDate, width: Dp, height: Dp) {
+        val isDone = day in habit.completedDates
+        val date = day.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH))
+        Box(
+            modifier = GlanceModifier
+                .width(width)
+                .height(height)
+                .cornerRadius(16.dp)
+                .semantics {
+                    contentDescription = "${habit.name}, $date, ${if (isDone) "done" else "not done"}"
+                }
+                .clickable(
+                    actionRunCallback<ToggleHabitAction>(
+                        actionParametersOf(
+                            HABIT_ID to habit.id,
+                            DATE to day.format(DATE_FORMAT),
+                        )
+                    )
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(
+                    if (isDone) habit.shape else R.drawable.habit_shape_circle
+                ),
+                contentDescription = null,
+                modifier = GlanceModifier.size(if (isDone) minOf(height / 2, width - 6.dp) else 9.dp),
+                colorFilter = ColorFilter.tint(
+                    if (isDone) habit.colorProvider() else habit.dotColorProvider()
+                ),
+            )
+        }
+    }
+
+    @Composable
+    private fun Message(text: Int, onClick: Action) {
+        Column(
+            modifier = GlanceModifier.fillMaxSize().clickable(onClick),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = GlanceModifier.size(64.dp),
+            )
+            Text(
+                text = LocalContext.current.getString(text),
+                style = TextStyle(
+                    color = themed(R.color.on_surface),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                ),
+            )
+        }
+    }
+
+    private fun tile(index: Int, count: Int) = when {
+        count == 1 -> R.drawable.widget_tile_single
+        index == 0 -> R.drawable.widget_tile_top
+        index == count - 1 -> R.drawable.widget_tile_bottom
+        else -> R.drawable.widget_tile_middle
+    }
+
+    private companion object {
+        val PADDING = 10.dp
+        val ROW_START = 14.dp
+        val ROW_END = 6.dp
+        val HEADER_HEIGHT = 32.dp
+        val HEADER_GAP = 4.dp
+        val ROW_GAP = 3.dp
+        val MIN_ROW_HEIGHT = 48.dp
+        val MIN_DAY_WIDTH = 28.dp
     }
 }
 
-private class WidgetHabit(
-    val id: String,
-    val name: String,
-    val color: Int,
-    val completedDates: Set<LocalDate>,
-)
+private fun themed(color: Int) = ColorProvider(color)
 
-/** Same format as DateTime.onlydate in the Flutter code. */
-private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy", Locale.US)
+private fun WidgetHabit.colorProvider() =
+    ColorProvider(day = Color(colorOnLight), night = Color(color))
+
+/** Tints can't be see-through, so this is mixed with the tile behind it. */
+private fun WidgetHabit.dotColorProvider() = ColorProvider(
+    day = Color(colorOnLight).copy(alpha = 0.35f).compositeOver(Color(0xFFEAEEF2)),
+    night = Color(color).copy(alpha = 0.35f).compositeOver(Color(0xFF1B2023)),
+)
 
 private val HABIT_ID = ActionParameters.Key<String>("habitId")
 private val DATE = ActionParameters.Key<String>("date")
@@ -283,6 +369,10 @@ class ToggleHabitAction : ActionCallback {
     ) {
         val habitId = parameters[HABIT_ID] ?: return
         val date = parameters[DATE] ?: return
+
+        // Shows the change at once, as the app may take seconds to start and save it.
+        WidgetStore(context).toggle(habitId, date)
+        HabitWidget().updateAll(context)
 
         // Handled by backgroundCallback in main.dart
         HomeWidgetBackgroundIntent.getBroadcast(

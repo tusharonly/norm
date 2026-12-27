@@ -27,7 +27,7 @@ class NotificationService {
     tz.setLocalLocation(tz.getLocation(timeZoneInfo.identifier));
 
     const androidSettings = AndroidInitializationSettings(
-      '@mipmap/ic_launcher',
+      '@drawable/ic_notification',
     );
 
     const initSettings = InitializationSettings(android: androidSettings);
@@ -159,9 +159,6 @@ class NotificationService {
               color: habit.color,
               playSound: true,
               enableVibration: true,
-              largeIcon: const DrawableResourceAndroidBitmap(
-                '@mipmap/ic_launcher',
-              ),
             ),
           ),
           payload: habit.id,

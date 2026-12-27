@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:norm/src/core/database.dart';
 import 'package:norm/src/models/habit_model.dart';
+import 'package:norm/src/models/habit_shape.dart';
 import 'package:norm/src/models/reminder_model.dart';
 import 'package:norm/src/services/import_export_service.dart';
 import 'package:norm/src/services/notification_service.dart';
@@ -43,6 +44,7 @@ class HabitsProvider extends ChangeNotifier {
     required String name,
     required String description,
     required Color color,
+    HabitShape shape = HabitShape.cookie,
     HabitInterval interval = HabitInterval.daily,
     int targetFrequency = 1,
     List<ReminderModel> reminders = const [],
@@ -52,6 +54,7 @@ class HabitsProvider extends ChangeNotifier {
       name: name,
       description: description,
       color: color,
+      shape: shape,
       order: _nextOrder,
       interval: interval,
       targetFrequency: targetFrequency,
